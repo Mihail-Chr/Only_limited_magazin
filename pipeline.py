@@ -136,7 +136,7 @@ def step_fetch_postings(stores: list[dict]) -> bool:
         try:
             result = fetch_postings(platform, store_code, date_from, date_to)
             if result["ok"]:
-                print(f"    ✅ Создано: {result['inserted']}, ошибок: {len(result['errors'])}")
+                print(f"    ✅ Создано: {result['created']}, предупреждений: {len(result['warnings'])}")
                 success += 1
             else:
                 print(f"    ⚠️  Ошибка: {result['error']}")
@@ -190,10 +190,12 @@ def step_check() -> None:
 
         print("\n  Случайные 10 товаров:")
         samples = conn.execute("""
-            SELECT productId, offerId, name, baseGameName,
-                   platformId, editionId, publisherId, typeGoodId,
-                   mediaTypeId, regionId, restore
-            FROM products
+            SELECT p.productId,
+                   (SELECT externalOfferId FROM offerIds WHERE productId = p.productId LIMIT 1) AS offerId,
+                   p.name, p.baseGameName,p.platformId, p.editionId, p.publisherId, 
+                   p.typeGoodId, p.mediaTypeId, p.regionId, p.restore
+
+            FROM products p
             ORDER BY RANDOM()
             LIMIT 10
         """).fetchall()

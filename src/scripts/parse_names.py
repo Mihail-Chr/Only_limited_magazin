@@ -69,9 +69,12 @@ def main():
     with get_conn() as conn:
         print("\nСлучайные примеры после разбора:")
         samples = conn.execute("""
-            SELECT productId, offerId, name, baseGameName, typeGoodId,
-                   platformId, editionId, publisherId, regionId, mediaTypeId, restore
-            FROM products
+            SELECT p.productId,
+                   (SELECT externalOfferId FROM offerIds WHERE productId = p.productId LIMIT 1) AS offerId,
+                   p.name, p.baseGameName, p.typeGoodId,
+                   p.platformId, p.editionId, p.publisherId, p.regionId, p.mediaTypeId,
+                   p.typeGoodId, p.mediaTypeId, p.regionId, p.restore
+            FROM products p
             ORDER BY RANDOM()
             LIMIT 10
         """).fetchall()
