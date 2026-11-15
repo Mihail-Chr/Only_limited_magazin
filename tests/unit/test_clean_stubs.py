@@ -38,8 +38,8 @@ def test_clean_stubs_deletes_stub(db_conn):
     """Заглушка (name = 'Товар X') удаляется."""
     # Создаём заглушку
     cur = db_conn.execute(
-        "INSERT INTO products (offerId, name, isActive) VALUES (?, ?, 1)",
-        ("STUB-001", "Товар STUB-001")
+        "INSERT INTO products (name, isActive) VALUES (?, 1)",
+        ("Товар STUB-001",)
     )
     stub_id = cur.lastrowid
     # Создаём листинг (чтобы проверить, что тоже удалится)
@@ -73,8 +73,8 @@ def test_clean_stubs_keeps_real_product(db_conn):
     """Реальный товар (name = 'God of War') не удаляется."""
     # Создаём реальный товар
     cur = db_conn.execute(
-        "INSERT INTO products (offerId, name, isActive) VALUES (?, ?, 1)",
-        ("REAL-001", "God of War (PS4)")
+        "INSERT INTO products (name, isActive) VALUES (?, 1)",
+        ("God of War (PS4)",)   # ИЗМЕНЕНО: реальное имя (не "Товар %")
     )
     real_id = cur.lastrowid
     db_conn.commit()

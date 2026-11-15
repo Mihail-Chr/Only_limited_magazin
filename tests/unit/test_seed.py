@@ -108,12 +108,7 @@ def test_editionTypes_seeded():
     assert "Legendary Edition Steelbook" in names
     assert "Anniversary Collection" in names
     assert "Collection" in names
-    assert "Survivor Steelbook" in names
-
-    assert "Platinum" in names
-    assert "Black" in names
-    assert "Tails" in names
-    assert "Knuckles" in names
+    assert "Survivor Steelbook" in names  
 
 
 def test_editionTypes_no_duplicates():

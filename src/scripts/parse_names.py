@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from src.db import get_conn
-from src.parsers.parser import load_dictionaries, parse_name
+from src.parsers.extractor import load_dictionaries, parse_name
 
 
 def main():

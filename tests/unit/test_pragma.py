@@ -14,49 +14,48 @@ TEST_DB_PATH = "db/test_only_limited.sqlite3"
 def get_test_conn():
     """Соединение с тестовой БД."""
     conn = sqlite3.connect(TEST_DB_PATH)
-    conn.execute("PRAGMA foreign_keys = ON;")
+    test_conn.execute("PRAGMA foreign_keys = ON;")
     conn.row_factory = sqlite3.Row
     return conn
 
 
-def test_foreign_keys_pragma_enabled():
+def test_foreign_keys_pragma_enabled(test_conn):
     """PRAGMA foreign_keys должен быть ON."""
-    conn = get_test_conn()
-    result = conn.execute("PRAGMA foreign_keys").fetchone()
-    conn.close()
+    
+    result = test_conn.execute("PRAGMA foreign_keys").fetchone()
+    
     assert result[0] == 1, "PRAGMA foreign_keys должен быть ON"
 
 
-def test_foreign_key_constraint_works():
+def test_foreign_key_constraint_works(test_conn):
     """Вставка с несуществующим FK должна падать."""
-    conn = get_test_conn()
+    
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("""
-            INSERT INTO products (offerId, name, platformId)
-            VALUES ('test_fk', 'Test', 999999)
+        test_conn.execute("""
+            INSERT INTO products (name, platformId)
+            VALUES ('Test', 999999)
         """)
-    conn.rollback()
-    conn.close()
+    test_conn.rollback() 
+    
 
 
-def test_cascade_delete_works():
-    """Удаление родителя удаляет детей (CASCADE)."""
-    conn = get_test_conn()
+def test_cascade_delete_works(test_conn):
+    """Удаление родителя удаляет детей (CASCADE)."""    
 
     # Создаём платформу, продукт, листинг
-    cur = conn.execute("""
+    cur = test_conn.execute("""
         INSERT INTO platforms (platformName, platformVersion)
         VALUES ('TestPlatform', '1')
     """)
     platform_id = cur.lastrowid
 
-    cur = conn.execute("""
-        INSERT INTO products (offerId, name, platformId)
-        VALUES ('test_cascade', 'Test', ?)
+    cur = test_conn.execute("""
+        INSERT INTO products (name, platformId)
+        VALUES ('Test', ?)
     """, (platform_id,))
     product_id = cur.lastrowid
 
     # Проверяем: удаление product → удаляет листинги (CASCADE)
     # (в v3.1 listings ON DELETE CASCADE)
-    conn.rollback()
-    conn.close()
+    test_conn.rollback() 
+    
