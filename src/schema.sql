@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Only_limited_magazin
--- Схема базы данных v3.1 (SQLite)
+-- Схема базы данных v3.2 (SQLite)
 -- =====================================================================
 -- Принципы:
 --   - Таблицы: множественное число (products, buyers, salesOrders)
@@ -10,6 +10,7 @@
 --   - Feature flags: таблица modules (isEnabled)
 --   - Однозначность: code + name в UI (ISO + название)
 --   - UNIQUE: на все code и name (кроме products.name, products.baseGameName)
+--   - offerIds: связка (externalOfferId, storeId, productId, marketplaceId)
 -- =====================================================================
 
 PRAGMA foreign_keys = ON;
@@ -22,11 +23,11 @@ PRAGMA foreign_keys = ON;
 -- modules — Модули приложения (feature flags)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS modules (
-    moduleName      TEXT PRIMARY KEY,           -- 'purchase', 'sale', 'monitoring', 'inventory', 'ozon_sync', 'manual_sale'
-    isEnabled       INTEGER NOT NULL DEFAULT 0, -- 0 = выключен, 1 = включён (DEFAULT 0 — новый модуль выключен)
+    moduleName      TEXT PRIMARY KEY,
+    isEnabled       INTEGER NOT NULL DEFAULT 0,
     sortOrder       INTEGER DEFAULT 100,
     description     TEXT,
-    versionAdded    TEXT                        -- в какой версии появился (опц.)
+    versionAdded    TEXT
 );
 
 -- ---------------------------------------------------------------------
@@ -34,9 +35,9 @@ CREATE TABLE IF NOT EXISTS modules (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS currencies (
     currencyId      INTEGER PRIMARY KEY AUTOINCREMENT,
-    currencyCode    TEXT NOT NULL UNIQUE,       -- ISO 4217: 'USD', 'CAD', 'EUR', 'RUB', 'GBP', 'JPY'
-    currencyName    TEXT NOT NULL UNIQUE,       -- полное: 'Доллар США', 'Канадский доллар', 'Евро'
-    currencySymbol  TEXT,                       -- '₽', '$', '€', '£'
+    currencyCode    TEXT NOT NULL UNIQUE,
+    currencyName    TEXT NOT NULL UNIQUE,
+    currencySymbol  TEXT,
     isCrypto        INTEGER NOT NULL DEFAULT 0,
     isActive        INTEGER NOT NULL DEFAULT 1,
     sortOrder       INTEGER DEFAULT 100
@@ -47,8 +48,8 @@ CREATE TABLE IF NOT EXISTS currencies (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS regions (
     regionId        INTEGER PRIMARY KEY AUTOINCREMENT,
-    regionCode      TEXT NOT NULL UNIQUE,       -- 'US', 'EU', 'RU', 'JP', 'Asia', 'CN', 'AUS', 'SA', 'KR'
-    regionName      TEXT NOT NULL UNIQUE,       -- полное: 'США', 'Европа', 'Европа (расширенная)'
+    regionCode      TEXT NOT NULL UNIQUE,
+    regionName      TEXT NOT NULL UNIQUE,
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1
 );
@@ -58,10 +59,10 @@ CREATE TABLE IF NOT EXISTS regions (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS platforms (
     platformId      INTEGER PRIMARY KEY AUTOINCREMENT,
-    platformName    TEXT NOT NULL,              -- 'PlayStation', 'Nintendo Switch'
-    platformVersion TEXT NOT NULL,              -- '4', '5', '1', '2', '4/5'
-    revision        TEXT,                       -- 'Slim', 'Pro', 'OLED' (опц.)
-    isPortable      INTEGER NOT NULL DEFAULT 0, -- 1 для GB, GBA, NDS
+    platformName    TEXT NOT NULL,
+    platformVersion TEXT NOT NULL,
+    revision        TEXT,
+    isPortable      INTEGER NOT NULL DEFAULT 0,
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1,
     UNIQUE (platformName, platformVersion)
@@ -72,7 +73,7 @@ CREATE TABLE IF NOT EXISTS platforms (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS typeGoods (
     typeGoodId      INTEGER PRIMARY KEY AUTOINCREMENT,
-    typeGoodName    TEXT NOT NULL UNIQUE,       -- 'game', 'bundle', 'steelbook', 'gamepad', ...
+    typeGoodName    TEXT NOT NULL UNIQUE,
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1
 );
@@ -82,7 +83,9 @@ CREATE TABLE IF NOT EXISTS typeGoods (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS editionTypes (
     editionId       INTEGER PRIMARY KEY AUTOINCREMENT,
-    editionName     TEXT NOT NULL UNIQUE,       -- 'Standard', 'Deluxe', "Collector's", ...
+    editionName     TEXT NOT NULL UNIQUE,
+    createdBy       TEXT NOT NULL DEFAULT 'seed',
+    needsReview     INTEGER NOT NULL DEFAULT 0,
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1
 );
@@ -92,7 +95,7 @@ CREATE TABLE IF NOT EXISTS editionTypes (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS publishers (
     publisherId     INTEGER PRIMARY KEY AUTOINCREMENT,
-    publisherName   TEXT NOT NULL UNIQUE,       -- 'Nintendo', 'Sega', 'Limited Run Games', ...
+    publisherName   TEXT NOT NULL UNIQUE,
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1
 );
@@ -102,7 +105,7 @@ CREATE TABLE IF NOT EXISTS publishers (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS statuses (
     statusId        INTEGER PRIMARY KEY AUTOINCREMENT,
-    statusName      TEXT NOT NULL,              -- 'paid', 'shipped', 'received', 'refusal', ...
+    statusName      TEXT NOT NULL,
     statusType      TEXT NOT NULL CHECK (statusType IN ('purchase', 'sale')),
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1,
@@ -114,7 +117,7 @@ CREATE TABLE IF NOT EXISTS statuses (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS mediaTypes (
     mediaTypeId     INTEGER PRIMARY KEY AUTOINCREMENT,
-    mediaTypeName   TEXT NOT NULL UNIQUE,       -- 'physical', 'digital', 'cartridge', 'disc', ...
+    mediaTypeName   TEXT NOT NULL UNIQUE,
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1
 );
@@ -124,7 +127,7 @@ CREATE TABLE IF NOT EXISTS mediaTypes (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS ageGroups (
     ageGroupId      INTEGER PRIMARY KEY AUTOINCREMENT,
-    ageGroupName    TEXT NOT NULL UNIQUE,       -- '18-24', '25-34', '35-44', '45-54', '55+'
+    ageGroupName    TEXT NOT NULL UNIQUE,
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1
 );
@@ -134,8 +137,8 @@ CREATE TABLE IF NOT EXISTS ageGroups (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS adjustmentTypes (
     adjustmentTypeId INTEGER PRIMARY KEY AUTOINCREMENT,
-    code             TEXT NOT NULL UNIQUE,      -- 'order_amount', 'commission', 'refund', ...
-    name             TEXT NOT NULL UNIQUE,      -- 'Сумма заказа', 'Комиссия'
+    code             TEXT NOT NULL UNIQUE,
+    name             TEXT NOT NULL UNIQUE,
     sortOrder        INTEGER DEFAULT 100,
     isActive         INTEGER NOT NULL DEFAULT 1
 );
@@ -145,10 +148,10 @@ CREATE TABLE IF NOT EXISTS adjustmentTypes (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS exchangeRates (
     exchangeRateId  INTEGER PRIMARY KEY AUTOINCREMENT,
-    rateDate        TEXT NOT NULL,              -- '2026-11-05'
+    rateDate        TEXT NOT NULL,
     currencyId      INTEGER NOT NULL REFERENCES currencies(currencyId),
-    rateToRub       REAL NOT NULL,              -- 1 USD = 90.50 RUB
-    source          TEXT DEFAULT 'CBR',         -- 'CBR', 'manual'
+    rateToRub       REAL CHECK ( rateToRub IS NULL OR rateToRub >= 0),
+    source          TEXT DEFAULT 'CBR',
     createdAt       TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (rateDate, currencyId)
 );
@@ -162,10 +165,10 @@ CREATE TABLE IF NOT EXISTS exchangeRates (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS purchasePlatforms (
     purchasePlatformId INTEGER PRIMARY KEY AUTOINCREMENT,
-    code               TEXT NOT NULL UNIQUE,    -- 'ebay_uk', 'avito_ru', 'amazon_uk'
-    name               TEXT NOT NULL UNIQUE,    -- 'eBay UK', 'Avito (Россия)'
-    url                TEXT,                    -- 'https://www.ebay.co.uk'
-    countryCode        TEXT,                    -- 'GB', 'RU', 'US' (ISO 3166-1 alpha-2)
+    code               TEXT NOT NULL UNIQUE,
+    name               TEXT NOT NULL UNIQUE,
+    url                TEXT,
+    countryCode        TEXT,
     defaultCurrencyId  INTEGER REFERENCES currencies(currencyId),
     hasApi             INTEGER NOT NULL DEFAULT 0,
     isActive           INTEGER NOT NULL DEFAULT 1,
@@ -177,12 +180,12 @@ CREATE TABLE IF NOT EXISTS purchasePlatforms (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS marketplaces (
     marketplaceId         INTEGER PRIMARY KEY AUTOINCREMENT,
-    code                  TEXT NOT NULL UNIQUE, -- 'ozon', 'avito', 'ym', 'wb', 'manual'
-    name                  TEXT NOT NULL UNIQUE, -- 'OZON', 'Avito', 'Яндекс.Маркет'
-    url                   TEXT,                 -- 'https://www.ozon.ru'
-    countryCode           TEXT,                 -- 'RU'
+    code                  TEXT NOT NULL UNIQUE,
+    name                  TEXT NOT NULL UNIQUE,
+    url                   TEXT,
+    countryCode           TEXT,
     defaultCurrencyId     INTEGER REFERENCES currencies(currencyId),
-    defaultCommissionRate REAL,                 -- 0.45 для OZON
+    defaultCommissionRate REAL,
     hasApi                INTEGER NOT NULL DEFAULT 0,
     isActive              INTEGER NOT NULL DEFAULT 1,
     sortOrder             INTEGER DEFAULT 100
@@ -193,8 +196,8 @@ CREATE TABLE IF NOT EXISTS marketplaces (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS warehouses (
     warehouseId       INTEGER PRIMARY KEY AUTOINCREMENT,
-    code              TEXT NOT NULL UNIQUE,     -- 'warehouse1', 'warehouse2'
-    name              TEXT NOT NULL UNIQUE,     -- 'Виталий', 'Вениамин'
+    code              TEXT NOT NULL UNIQUE,
+    name              TEXT NOT NULL UNIQUE,
     defaultCurrencyId INTEGER REFERENCES currencies(currencyId),
     sortOrder         INTEGER DEFAULT 100,
     isActive          INTEGER NOT NULL DEFAULT 1,
@@ -206,10 +209,10 @@ CREATE TABLE IF NOT EXISTS warehouses (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS stores (
     storeId       INTEGER PRIMARY KEY AUTOINCREMENT,
-    code          TEXT NOT NULL UNIQUE,         -- 'limited_games', 'console_games', 'manual'
-    name          TEXT NOT NULL UNIQUE,         -- 'LimitedGames', 'ConsoleGames'
+    code          TEXT NOT NULL UNIQUE,
+    name          TEXT NOT NULL UNIQUE,
     marketplaceId INTEGER NOT NULL REFERENCES marketplaces(marketplaceId),
-    warehouseId   INTEGER REFERENCES warehouses(warehouseId),  -- склад по умолчанию (FBS)
+    warehouseId   INTEGER REFERENCES warehouses(warehouseId),
     hasApi        INTEGER NOT NULL DEFAULT 0,
     isActive      INTEGER NOT NULL DEFAULT 1,
     sortOrder     INTEGER DEFAULT 100
@@ -222,58 +225,79 @@ CREATE TABLE IF NOT EXISTS stores (
 -- ---------------------------------------------------------------------
 -- products — Товары
 -- ---------------------------------------------------------------------
+-- ВНИМАНИЕ: products.offerId УДАЛЁН. Артикулы — в offerIds.
+-- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS products (
     productId               INTEGER PRIMARY KEY AUTOINCREMENT,
-    offerId                 TEXT,                           -- артикул площадки (без UNIQUE)
-    name                    TEXT,                           -- название в карточке площадки (из API)
-    baseGameName            TEXT,                           -- базовое название игры (после парсинга)
-    description             TEXT,                           -- свободное описание
+    name                    TEXT,
+    baseGameName            TEXT,
+    description             TEXT,
     typeGoodId              INTEGER REFERENCES typeGoods(typeGoodId),
     platformId              INTEGER REFERENCES platforms(platformId),
     editionId               INTEGER REFERENCES editionTypes(editionId),
     publisherId             INTEGER REFERENCES publishers(publisherId),
     mediaTypeId             INTEGER REFERENCES mediaTypes(mediaTypeId),
     regionId                INTEGER REFERENCES regions(regionId),
-    releaseYear             INTEGER,
-    restore                 INTEGER NOT NULL DEFAULT 0,     -- лицензия (0/1)
-    weightG                 INTEGER,                        -- вес (г)
-    widthMm                 INTEGER,                        -- ширина (мм)
-    heightMm                INTEGER,                        -- высота (мм)
-    lengthMm                INTEGER,                        -- длина (мм)
-    photoFilename           TEXT,                           -- JSON-массив имён файлов
-    cost                    REAL,                           -- себестоимость за 1 шт (в валюте закупки)
+    releaseYear             INTEGER CHECK (releaseYear >= 1900 AND releaseYear <= 2100),
+    restore                 INTEGER NOT NULL DEFAULT 0,
+    parseStatus             TEXT NOT NULL DEFAULT 'ok',
+    parseNote               TEXT,
+    weightG                 INTEGER CHECK (weightG IS NULL OR weightG >= 0),
+    widthMm                 INTEGER CHECK (widthMm IS NULL OR widthMm >= 0),
+    heightMm                INTEGER CHECK (heightMm IS NULL OR heightMm >= 0),
+    lengthMm                INTEGER CHECK (lengthMm IS NULL OR lengthMm >= 0),
+    photoFilename           TEXT,
+    cost                    REAL CHECK (cost IS NULL OR cost >= 0),
     costCurrencyId          INTEGER REFERENCES currencies(currencyId),
-    avgSellCost             REAL,                           -- средняя рыночная цена (RUB)
-    avgSellCostUpdatedAt    TEXT,                           -- когда обновлено
-    avgSellCostSamples      INTEGER,                        -- сколько образцов
-    avgSellCostBreakdown    TEXT,                           -- JSON (mock, для «конструктора»)
+    avgSellCost             REAL CHECK (avgSellCost IS NULL OR avgSellCost >= 0),
+    avgSellCostUpdatedAt    TEXT,
+    avgSellCostSamples      INTEGER CHECK (avgSellCostSamples IS NULL OR avgSellCostSamples >= 0),
+    avgSellCostBreakdown    TEXT,
     isActive                INTEGER NOT NULL DEFAULT 1,
     createdAt               TEXT NOT NULL DEFAULT (datetime('now')),
     updatedAt               TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_products_offerId ON products(offerId);
 CREATE INDEX IF NOT EXISTS idx_products_baseGameName ON products(baseGameName);
 CREATE INDEX IF NOT EXISTS idx_products_platformId ON products(platformId);
 CREATE INDEX IF NOT EXISTS idx_products_typeGoodId ON products(typeGoodId);
 CREATE INDEX IF NOT EXISTS idx_products_isActive ON products(isActive);
+CREATE INDEX IF NOT EXISTS idx_products_parseStatus ON products(parseStatus);
 
 -- ---------------------------------------------------------------------
--- listings — Листинги (привязка товара к магазину)
+-- offerIds — Артикулы (связка: externalOfferId + storeId + productId + marketplaceId)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS offerIds (
+    offerLinkId     INTEGER PRIMARY KEY AUTOINCREMENT,
+    externalOfferId TEXT NOT NULL,
+    storeId         INTEGER NOT NULL REFERENCES stores(storeId) ON DELETE CASCADE,
+    productId       INTEGER NOT NULL REFERENCES products(productId) ON DELETE CASCADE,
+    marketplaceId   INTEGER NOT NULL REFERENCES marketplaces(marketplaceId),
+    createdAt       TEXT NOT NULL DEFAULT (datetime('now')),
+    updatedAt       TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (externalOfferId, storeId, productId, marketplaceId)
+);
+
+CREATE INDEX IF NOT EXISTS idx_offerIds_storeId ON offerIds(storeId);
+CREATE INDEX IF NOT EXISTS idx_offerIds_productId ON offerIds(productId);
+CREATE INDEX IF NOT EXISTS idx_offerIds_externalOfferId ON offerIds(externalOfferId);
+
+-- ---------------------------------------------------------------------
+-- listings — Листинги (карточка товара на площадке)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS listings (
     listingId       INTEGER PRIMARY KEY AUTOINCREMENT,
     storeId         INTEGER NOT NULL REFERENCES stores(storeId) ON DELETE CASCADE,
     productId       INTEGER NOT NULL REFERENCES products(productId) ON DELETE CASCADE,
-    sku             TEXT,                           -- SKU на площадке
-    brand           TEXT,                           -- бренд (из API)
-    price           REAL,                           -- цена
-    priceAPI        REAL,                           -- старая цена из API (old_price)
-    status          TEXT DEFAULT 'draft',           -- 'draft', 'active', 'archived'
-    errorText       TEXT,                           -- ошибка (из API)
-    defectsText     TEXT,                           -- дефекты (из API)
-    commissionRate  REAL,                           -- комиссия
-    payoutAmount    REAL,                           -- сумма выплаты (из API)
+    sku             TEXT,
+    brand           TEXT,
+    price           REAL CHECK (price IS NULL OR price >= 0),
+    priceAPI        REAL CHECK (priceAPI IS NULL OR priceAPI >= 0),
+    status          TEXT DEFAULT 'draft',
+    errorText       TEXT,
+    defectsText     TEXT,
+    commissionRate  REAL CHECK (commissionRate IS NULL OR commissionRate >= 0),
+    payoutAmount    REAL,
     UNIQUE (storeId, productId)
 );
 
@@ -284,27 +308,24 @@ CREATE INDEX IF NOT EXISTS idx_listings_sku ON listings(sku);
 -- ---------------------------------------------------------------------
 -- productGenres — Жанры товаров (M2M)
 -- ---------------------------------------------------------------------
--- Пока не используется (0 записей). Таблица есть, наполнение — позже.
 CREATE TABLE IF NOT EXISTS productGenres (
     productId   INTEGER NOT NULL REFERENCES products(productId) ON DELETE CASCADE,
-    genreId     INTEGER NOT NULL,               -- ссылка на genres (таблица будет позже)
+    genreId     INTEGER NOT NULL,
     PRIMARY KEY (productId, genreId)
 );
 
 -- ---------------------------------------------------------------------
 -- productLanguages — Языки товаров (M2M)
 -- ---------------------------------------------------------------------
--- Пока не используется (0 записей). Таблица есть, наполнение — позже.
 CREATE TABLE IF NOT EXISTS productLanguages (
     productId   INTEGER NOT NULL REFERENCES products(productId) ON DELETE CASCADE,
-    languageId  INTEGER NOT NULL,               -- ссылка на languages (таблица будет позже)
+    languageId  INTEGER NOT NULL,
     PRIMARY KEY (productId, languageId)
 );
 
 -- ---------------------------------------------------------------------
 -- bundleItems — Состав сборника (M2M)
 -- ---------------------------------------------------------------------
--- Пока не используется (0 записей). Таблица есть, наполнение — позже.
 CREATE TABLE IF NOT EXISTS bundleItems (
     bundleGoodId    INTEGER NOT NULL REFERENCES products(productId) ON DELETE CASCADE,
     includedGoodId  INTEGER NOT NULL REFERENCES products(productId) ON DELETE RESTRICT,
@@ -323,8 +344,8 @@ CREATE TABLE IF NOT EXISTS stocks (
     stockId         INTEGER PRIMARY KEY AUTOINCREMENT,
     warehouseId     INTEGER NOT NULL REFERENCES warehouses(warehouseId),
     productId       INTEGER NOT NULL REFERENCES products(productId),
-    quantity        INTEGER NOT NULL DEFAULT 0,     -- физическое количество
-    countOfRepair   INTEGER NOT NULL DEFAULT 0,     -- в предпродажной подготовке
+    quantity        INTEGER NOT NULL CHECK (quantity >= 0) DEFAULT 0,
+    countOfRepair   INTEGER NOT NULL CHECK (countOfRepair >= 0) DEFAULT 0,
     createdAt       TEXT NOT NULL DEFAULT (datetime('now')),
     updatedAt       TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (warehouseId, productId)
@@ -340,10 +361,10 @@ CREATE TABLE IF NOT EXISTS stockHistory (
     historyId       INTEGER PRIMARY KEY AUTOINCREMENT,
     warehouseId     INTEGER NOT NULL REFERENCES warehouses(warehouseId),
     productId       INTEGER NOT NULL REFERENCES products(productId),
-    quantityDelta   INTEGER NOT NULL,               -- изменение (+/-)
+    quantityDelta   INTEGER NOT NULL,
     reasonId        INTEGER REFERENCES returnReasons(reasonId),
-    sourceType      TEXT,                           -- 'purchaseOrder', 'salesOrder', 'manual'
-    sourceId        INTEGER,                        -- ID источника
+    sourceType      TEXT,
+    sourceId        INTEGER,
     createdAt       TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -355,8 +376,8 @@ CREATE INDEX IF NOT EXISTS idx_stockHistory_warehouseId ON stockHistory(warehous
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS returnReasons (
     reasonId        INTEGER PRIMARY KEY AUTOINCREMENT,
-    code            TEXT NOT NULL UNIQUE,           -- 'defect_on_receipt', 'lost_in_transit', ...
-    name            TEXT NOT NULL UNIQUE,           -- 'Брак при приёмке', 'Потеря в пути'
+    code            TEXT NOT NULL UNIQUE,
+    name            TEXT NOT NULL UNIQUE,
     context         TEXT NOT NULL CHECK (context IN ('purchase', 'sale', 'both')),
     sortOrder       INTEGER DEFAULT 100,
     isActive        INTEGER NOT NULL DEFAULT 1
@@ -365,14 +386,13 @@ CREATE TABLE IF NOT EXISTS returnReasons (
 -- ---------------------------------------------------------------------
 -- stockWriteOffs — Списания (товар не подлежит восстановлению)
 -- ---------------------------------------------------------------------
--- Структура есть. Логика (обработка) — позже (после MVP).
 CREATE TABLE IF NOT EXISTS stockWriteOffs (
     writeOffId      INTEGER PRIMARY KEY AUTOINCREMENT,
     productId       INTEGER NOT NULL REFERENCES products(productId),
     warehouseId     INTEGER NOT NULL REFERENCES warehouses(warehouseId),
     quantity        INTEGER NOT NULL CHECK (quantity > 0),
     reasonId        INTEGER REFERENCES returnReasons(reasonId),
-    sourceType      TEXT,                           -- 'purchaseReturn', 'salesReturn', 'manual'
+    sourceType      TEXT,
     sourceId        INTEGER,
     writeOffDate    TEXT NOT NULL,
     notes           TEXT,
@@ -386,12 +406,11 @@ CREATE INDEX IF NOT EXISTS idx_stockWriteOffs_writeOffDate ON stockWriteOffs(wri
 -- ---------------------------------------------------------------------
 -- salesReturns — Возвраты продажи (товар вернулся)
 -- ---------------------------------------------------------------------
--- Структура есть. Логика (обработка) — позже (после MVP).
 CREATE TABLE IF NOT EXISTS salesReturns (
     returnId        INTEGER PRIMARY KEY AUTOINCREMENT,
     salesOrderId    INTEGER REFERENCES salesOrders(salesOrderId),
     productId       INTEGER NOT NULL REFERENCES products(productId),
-    warehouseId     INTEGER NOT NULL REFERENCES warehouses(warehouseId),  -- NOT NULL (товар вернулся)
+    warehouseId     INTEGER NOT NULL REFERENCES warehouses(warehouseId),
     quantity        INTEGER NOT NULL CHECK (quantity > 0),
     reasonId        INTEGER REFERENCES returnReasons(reasonId),
     returnDate      TEXT NOT NULL,
@@ -404,12 +423,11 @@ CREATE TABLE IF NOT EXISTS salesReturns (
 -- ---------------------------------------------------------------------
 -- purchaseReturns — Возвраты/потери покупки
 -- ---------------------------------------------------------------------
--- Структура есть. Логика (обработка) — позже (после MVP).
 CREATE TABLE IF NOT EXISTS purchaseReturns (
     returnId        INTEGER PRIMARY KEY AUTOINCREMENT,
-    purchaseOrderId INTEGER,                        -- ссылка на purchaseOrders (таблица будет позже)
+    purchaseOrderId INTEGER,
     productId       INTEGER NOT NULL REFERENCES products(productId),
-    warehouseId     INTEGER REFERENCES warehouses(warehouseId),  -- nullable (товар может не вернуться)
+    warehouseId     INTEGER REFERENCES warehouses(warehouseId),
     quantity        INTEGER NOT NULL CHECK (quantity > 0),
     reasonId        INTEGER REFERENCES returnReasons(reasonId),
     returnDate      TEXT NOT NULL,
@@ -428,9 +446,9 @@ CREATE TABLE IF NOT EXISTS purchaseReturns (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS buyers (
     buyerId         INTEGER PRIMARY KEY AUTOINCREMENT,
-    buyerNickname   TEXT NOT NULL UNIQUE,           -- 'Физлицо', 'guest_2026_0001'
-    buyerCity       TEXT,                           -- город (опц.)
-    ageGroupId      INTEGER REFERENCES ageGroups(ageGroupId),  -- по умолчанию 25-34
+    buyerNickname   TEXT NOT NULL UNIQUE,
+    buyerCity       TEXT,
+    ageGroupId      INTEGER REFERENCES ageGroups(ageGroupId),
     isActive        INTEGER NOT NULL DEFAULT 1,
     createdAt       TEXT NOT NULL DEFAULT (datetime('now')),
     updatedAt       TEXT NOT NULL DEFAULT (datetime('now'))
@@ -443,8 +461,8 @@ CREATE TABLE IF NOT EXISTS salesOrders (
     salesOrderId        INTEGER PRIMARY KEY AUTOINCREMENT,
     buyerId             INTEGER NOT NULL REFERENCES buyers(buyerId),
     marketplaceId       INTEGER NOT NULL REFERENCES marketplaces(marketplaceId),
-    marketplaceOrderId  TEXT,                       -- номер заказа на площадке
-    currencyId          INTEGER NOT NULL REFERENCES currencies(currencyId),  -- в коде явно (RUB)
+    marketplaceOrderId  TEXT,
+    currencyId          INTEGER NOT NULL REFERENCES currencies(currencyId),
     payoutId            INTEGER REFERENCES payouts(payoutId),
     notes               TEXT,
     createdAt           TEXT NOT NULL DEFAULT (datetime('now')),
@@ -464,7 +482,7 @@ CREATE TABLE IF NOT EXISTS salesOrderItems (
     productId           INTEGER NOT NULL REFERENCES products(productId),
     quantity            INTEGER NOT NULL CHECK (quantity > 0),
     salePrice           REAL NOT NULL CHECK (salePrice >= 0),
-    warehouseId         INTEGER NOT NULL REFERENCES warehouses(warehouseId),  -- откуда списано
+    warehouseId         INTEGER NOT NULL REFERENCES warehouses(warehouseId),
     notes               TEXT,
     createdAt           TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -479,7 +497,7 @@ CREATE TABLE IF NOT EXISTS salesOrderStatusHistory (
     historyId       INTEGER PRIMARY KEY AUTOINCREMENT,
     salesOrderId    INTEGER NOT NULL REFERENCES salesOrders(salesOrderId) ON DELETE CASCADE,
     statusId        INTEGER NOT NULL REFERENCES statuses(statusId),
-    statusDate      TEXT NOT NULL,                  -- когда установлен
+    statusDate      TEXT NOT NULL,
     comment         TEXT
 );
 
@@ -493,9 +511,9 @@ CREATE TABLE IF NOT EXISTS payouts (
     marketplaceId   INTEGER NOT NULL REFERENCES marketplaces(marketplaceId),
     periodStart     TEXT NOT NULL,
     periodEnd       TEXT NOT NULL,
-    paidAt          TEXT NOT NULL,                  -- дата перечисления
+    paidAt          TEXT NOT NULL,
     totalAmount     REAL NOT NULL CHECK (totalAmount >= 0),
-    reportNumber    TEXT,                           -- номер отчёта OZON
+    reportNumber    TEXT,
     notes           TEXT,
     createdAt       TEXT NOT NULL DEFAULT (datetime('now')),
     updatedAt       TEXT NOT NULL DEFAULT (datetime('now'))
@@ -509,7 +527,7 @@ CREATE TABLE IF NOT EXISTS payoutAdjustments (
     payoutId            INTEGER NOT NULL REFERENCES payouts(payoutId) ON DELETE CASCADE,
     salesOrderId        INTEGER NOT NULL REFERENCES salesOrders(salesOrderId),
     adjustmentTypeId    INTEGER NOT NULL REFERENCES adjustmentTypes(adjustmentTypeId),
-    amount              REAL NOT NULL,              -- + нам, − удержание
+    amount              REAL NOT NULL,
     notes               TEXT,
     createdAt           TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -522,13 +540,15 @@ CREATE INDEX IF NOT EXISTS idx_payoutAdjustments_salesOrderId ON payoutAdjustmen
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS syncLog (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    syncType        TEXT NOT NULL,                  -- 'ozon_sales', 'ozon_products'
+    syncType        TEXT NOT NULL,
     dateFrom        TEXT,
     dateTo          TEXT,
     recordsCount    INTEGER DEFAULT 0,
-    syncedAt        TEXT NOT NULL DEFAULT (datetime('now'))
+    syncedAt        TEXT NOT NULL DEFAULT (datetime('now')),
+    notes           TEXT
 );
 
 -- =====================================================================
--- ГОТОВО. Все таблицы и индексы созданы (v3.1).
+-- ГОТОВО. Все таблицы и индексы созданы (v3.2).
+-- Изменения: products.offerId УДАЛЁН, добавлена offerIds (offerLinkId PK).
 -- =====================================================================

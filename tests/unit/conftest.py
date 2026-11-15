@@ -63,3 +63,21 @@ def setup_test_db():
             os.remove(TEST_DB_PATH)
         except PermissionError:
             pass
+
+
+@pytest.fixture
+def test_conn(setup_test_db):
+    """
+    Соединение с тестовой БД (закрывается автоматически после теста).
+
+    Зависит от setup_test_db (БД создана до открытия соединения).
+
+    Использование:
+        def test_something(test_conn):
+            test_conn.execute("SELECT ...")
+    """
+    conn = sqlite3.connect(TEST_DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.row_factory = sqlite3.Row
+    yield conn
+    conn.close()
