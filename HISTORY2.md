@@ -469,3 +469,28 @@
 
 - `src/scripts/fetch_postings.py`: переписан (поиск через `offerIds`, `db_helpers`).
 - `tests/unit/test_fetch_postings.py`: обновлён (23 passed).
+## 2026-11-16 — Техдолг offerId → offerIds (закрыт)
+
+- `schema.sql`: `products.offerId` удалён, добавлена `offerIds` (PK `offerLinkId`, UNIQUE `(externalOfferId, storeId, productId, marketplaceId)`).
+- `src/db_helpers.py`: `find_product_by_offer`, `create_product_with_offer`.
+- `src/scripts/fetch_products.py`: переписан (поиск через `offerIds`).
+- `src/scripts/fetch_postings.py`: переписан (поиск через `offerIds`).
+- `web/routers/keeper/products_save.py`: переписан (поиск через `offerIds`).
+- `web/routers/keeper/_duplicates.py`: убран `products.offerId` (поиск дублей не зависит).
+- `tests/unit/conftest.py`: добавлена фикстура `test_conn` (закрывает соединения).
+- `tests/unit/test_fetch_products.py`, `test_fetch_postings.py`, `test_keeper.py`, `test_settings.py`, `test_clean_stubs.py`, `test_pragma.py`: обновлены.
+- **196 passed, 1 skipped.**
+
+## 2026-11-16 — Техдолг offerIds закрыт полностью (201 passed)
+
+- `find_duplicate` перенесён из `_duplicates.py` в `src/db_helpers.py`.
+- `_duplicates.py` — тонкая обёртка (импорт из `db_helpers`).
+- Новые тесты `tests/unit/test_offerids.py` (5 тестов):
+  - создание/поиск через `db_helpers`,
+  - поиск несуществующего — `None`,
+  - уникальность в рамках магазина (UNIQUE),
+  - два товара с одинаковым `externalOfferId` в разных магазинах — разрешено,
+  - поиск по разным магазинам — правильный товар.
+- **201 passed, 1 skipped.**
+- **Продакшн БД** не пересоздавалась (нужно перед деплоем: `pipeline.py`).
+

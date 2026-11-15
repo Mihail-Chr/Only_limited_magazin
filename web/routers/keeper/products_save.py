@@ -18,7 +18,7 @@ from fastapi import APIRouter, Request
 from src.db import get_conn
 from src.db_helpers import find_product_by_offer, create_product_with_offer
 from .._shared.common import error, ok, to_int_or_none, to_float_or_none, to_int_default
-from ._duplicates import find_duplicate
+from src.db_helpers import find_duplicate
 
 router = APIRouter()
 
