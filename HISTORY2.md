@@ -494,3 +494,11 @@
 - **201 passed, 1 skipped.**
 - **Продакшн БД** не пересоздавалась (нужно перед деплоем: `pipeline.py`).
 
+## 2026-11-16 — Pipeline работает с offerIds (6/6)
+
+- `pipeline.py`: step_check (алиас `p`, все поля), step_fetch_postings (`created`, `warnings`).
+- `parse_names.py`: вывод примеров (алиас `p`, все поля).
+- `pipeline_config.json` восстановлен из `backup/2026-11-15`.
+- **Pipeline**: 6/6 шагов. products 2333, salesOrders 6280, salesOrderItems 6157, salesOrderStatusHistory 6280.
+- `clean_stubs` удалил 413 заглушек.
+- **201 passed, 1 skipped** (тесты).
