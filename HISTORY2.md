@@ -502,3 +502,17 @@
 - **Pipeline**: 6/6 шагов. products 2333, salesOrders 6280, salesOrderItems 6157, salesOrderStatusHistory 6280.
 - `clean_stubs` удалил 413 заглушек.
 - **201 passed, 1 skipped** (тесты).
+
+## 2026-11-16 — Merge backup в новую ветку (в процессе)
+
+- Создана ветка `merge/backup-2026-11-16` от `refactor/ui-modules`.
+- Закоммичено текущее состояние (техдолг offerIds + старые HTML из backup).
+- **Завтра**: merge `backup/2026-11-15` в `merge/backup-2026-11-16`.
+- **Порядок разрешения конфликтов**:
+  1. `src/parsers/` — из backup (эталон).
+  2. `seed_reference_data.py` — из backup (45 изданий, 31 издатель).
+  3. `parse_names.py` — из backup (без дублей).
+  4. `web/routers/` — пакеты из текущей (не старые файлы).
+  5. `web/templates/` — из backup (если правильные).
+  6. `web/app.py` — из backup (рабочий) или исправленный.
+- **Потом**: тесты (201 passed), локальный запуск (UI).
