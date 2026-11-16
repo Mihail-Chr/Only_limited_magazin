@@ -123,9 +123,12 @@ def fetch_postings(platform: str, store_code: str, date_from: str, date_to: str,
         if platform not in ("ozon", "ym", "wb"):
             return {"ok": False, "error": f"Площадка '{platform}' не найдена"}
 
+        if platform not in ("ozon", "ym", "wb"):
+            return {"ok": False, "error": f"Площадка '{platform}' не найдена"}
+
+        # Проверка hasApi=0
         if not has_api and not has_env:
             return {"ok": False, "error": f"hasApi=0 и нет ключей в .env для '{store_code}'"}
-
         if not has_api and has_env:
             errors.append(f"hasApi=0, но ключи в .env есть. Обновите stores.hasApi для '{store_code}'")
 
@@ -179,7 +182,6 @@ def fetch_postings(platform: str, store_code: str, date_from: str, date_to: str,
             # --- 2. СОЗДАЕМ НОВЫЙ ЗАКАЗ ---
             buyer_id = _find_or_create_buyer(conn, p.get("buyer_nickname"))
             created_at = p.get("created_at") or datetime.now().isoformat()
-
             cur = conn.execute(
                 """INSERT INTO salesOrders (buyerId, marketplaceId, marketplaceOrderId, currencyId, createdAt)
                    VALUES (?, ?, ?, 1, ?)""",
@@ -261,6 +263,26 @@ def fetch_postings(platform: str, store_code: str, date_from: str, date_to: str,
             "report": report_text,
         }
 
+        # Сохраняем в файл
+        LOGS_DIR.mkdir(parents=True, exist_ok=True)
+        log_path = LOGS_DIR / f"postings_{platform}_{store_code}_{stamp}.txt"
+        log_path.write_text(report_text, encoding="utf-8")
+
+        # Сохраняем в БД (syncLog)
+        conn.execute(
+            "INSERT INTO syncLog (syncType, dateFrom, dateTo, recordsCount, notes) VALUES ('ozon_sales', ?, ?, ?, ?)",
+            (date_from, date_to, created, report_text)
+        )
+        conn.commit()
+
+        print(f"[4/4] Отчет сохранен: {log_path}")
+        return {
+            "ok": True,
+            "created": created,
+            "skipped": skipped,
+            "warnings": warnings,
+            "report": report_text,
+        }
 
 # =====================================================================
 # CLI

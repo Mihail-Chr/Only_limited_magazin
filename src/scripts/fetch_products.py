@@ -77,8 +77,7 @@ def fetch_products(platform: str, store_code: str, client=None) -> dict:
         ).fetchone()
 
         if not store:
-            return {"ok": False, "error": f"Магазин '{store_code}' не найден",
-                    "inserted": 0, "updated": 0, "listings": 0, "errors": []}
+            return {"ok": False, "error": f"Магазин '{store_code}' не найден", "inserted": 0, "updated": 0, "listings": 0, "errors": []}
 
         client_id, api_key = _read_env(platform, store_code)
         has_api = store["hasApi"]
@@ -97,15 +96,13 @@ def fetch_products(platform: str, store_code: str, client=None) -> dict:
             try:
                 client = _create_client(platform, client_id, api_key)
             except Exception as e:
-                return {"ok": False, "error": str(e),
-                        "inserted": 0, "updated": 0, "listings": 0, "errors": []}
+                return {"ok": False, "error": str(e), "inserted": 0, "updated": 0, "listings": 0, "errors": []}
 
         print(f"[1/4] Загрузка списка товаров ({platform}/{store_code})...")
         try:
             products = client.get_products()
         except Exception as e:
-            return {"ok": False, "error": str(e),
-                    "inserted": 0, "updated": 0, "listings": 0, "errors": []}
+            return {"ok": False, "error": str(e), "inserted": 0, "updated": 0, "listings": 0, "errors": []}
 
         print(f"  -> Получено: {len(products)}")
 
@@ -206,7 +203,6 @@ def fetch_products(platform: str, store_code: str, client=None) -> dict:
         "listings": listings_count,
         "errors": errors,
     }
-
 
 # =====================================================================
 # CLI
