@@ -248,6 +248,7 @@ CREATE TABLE IF NOT EXISTS products (
     lengthMm                INTEGER CHECK (lengthMm IS NULL OR lengthMm >= 0),
     photoFilename           TEXT,
     cost                    REAL CHECK (cost IS NULL OR cost >= 0),
+    needsReview             INTEGER NOT NULL DEFAULT 0,  
     costCurrencyId          INTEGER REFERENCES currencies(currencyId),
     avgSellCost             REAL CHECK (avgSellCost IS NULL OR avgSellCost >= 0),
     avgSellCostUpdatedAt    TEXT,
@@ -347,8 +348,8 @@ CREATE TABLE IF NOT EXISTS stocks (
     quantity        INTEGER NOT NULL CHECK (quantity >= 0) DEFAULT 0,
     countOfRepair   INTEGER NOT NULL CHECK (countOfRepair >= 0) DEFAULT 0,
     createdAt       TEXT NOT NULL DEFAULT (datetime('now')),
-    updatedAt       TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE (warehouseId, productId)
+    updatedAt       TEXT NOT NULL DEFAULT (datetime('now'))
+    
 );
 
 CREATE INDEX IF NOT EXISTS idx_stocks_warehouseId ON stocks(warehouseId);
@@ -483,6 +484,7 @@ CREATE TABLE IF NOT EXISTS salesOrderItems (
     quantity            INTEGER NOT NULL CHECK (quantity > 0),
     salePrice           REAL NOT NULL CHECK (salePrice >= 0),
     warehouseId         INTEGER NOT NULL REFERENCES warehouses(warehouseId),
+    isCancelled         INTEGER NOT NULL DEFAULT 0,  -- 1 = отменено (возврат на склад)
     notes               TEXT,
     createdAt           TEXT NOT NULL DEFAULT (datetime('now'))
 );

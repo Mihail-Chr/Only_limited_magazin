@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List
-from datetime import datetime
+from datetime import datetime, timedelta
 from src.db import get_conn
 
 router = APIRouter()
@@ -27,11 +27,14 @@ def create_manual_sale(data: ManualSaleRequest):
         buyer_id = buyer["buyerId"] if buyer else conn.execute("INSERT INTO buyers (buyerNickname, ageGroupId) VALUES (?, 2)", (data.buyer_nickname,)).lastrowid
 
         marketplace_id = conn.execute("SELECT marketplaceId FROM marketplaces WHERE code = 'manual'").fetchone()[0]
-        order_num = f"MAN-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        
+        # Генерируем номер заказа по локальному времени (с учетом +4 часа)
+        local_now = datetime.utcnow() + timedelta(hours=4)
+        order_num = f"MAN-{local_now.strftime('%Y%m%d%H%M%S')}"
         
         cur = conn.execute("""
             INSERT INTO salesOrders (buyerId, marketplaceId, marketplaceOrderId, currencyId, createdAt)
-            VALUES (?, ?, ?, 1, datetime('now'))
+            VALUES (?, ?, ?, 1, datetime('now', '+4 hours'))
         """, (buyer_id, marketplace_id, order_num))
         sales_order_id = cur.lastrowid
 

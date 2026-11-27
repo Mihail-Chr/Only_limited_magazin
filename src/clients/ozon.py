@@ -1,7 +1,8 @@
 """
 OzonClient — клиент OZON (наследует BaseClient).
-
 Реализует get_products, get_product_info, get_postings через OZON API.
+
+FIX 2026-11-24: в print убрана стрелка U+2192 (падала на cp1251 в subprocess).
 """
 import requests
 from datetime import datetime, timedelta
@@ -10,7 +11,6 @@ from src.clients.base import BaseClient
 
 class OzonClient(BaseClient):
     """Клиент OZON."""
-
     BASE_URL = "https://api-seller.ozon.ru"
 
     def __init__(self, client_id: str, api_key: str):
@@ -78,12 +78,10 @@ class OzonClient(BaseClient):
         """Загружает отправления за ОДИН кусок периода (не больше года)."""
         since = f"{date_from}T00:00:00Z"
         to = f"{date_to}T23:59:59Z"
-
         all_postings = []
         cursor = ""
         has_next = True
         limit = 100  # OZON v4 требует не больше 100
-
         while has_next:
             payload = {
                 "dir": "ASC",
@@ -101,16 +99,12 @@ class OzonClient(BaseClient):
                 },
             }
             data = self._post("/v4/posting/fbs/list", payload)
-            
             batch = data.get("postings", [])
             all_postings.extend(batch)
-
             has_next = data.get("has_next", False)
             cursor = data.get("cursor", "")
-
             if not batch:
                 break
-
         return all_postings
 
     def get_postings(self, date_from: str, date_to: str) -> list[dict]:
@@ -120,23 +114,17 @@ class OzonClient(BaseClient):
         """
         start = datetime.strptime(date_from, "%Y-%m-%d")
         end = datetime.strptime(date_to, "%Y-%m-%d")
-        
         all_postings = []
-        
         current_start = start
         while current_start <= end:
             # Берем 360 дней (чуть меньше года, чтобы точно влезть)
             current_end = current_start + timedelta(days=360)
             if current_end > end:
                 current_end = end
-            
             chunk_from = current_start.strftime("%Y-%m-%d")
             chunk_to = current_end.strftime("%Y-%m-%d")
-            
-            print(f"  → Запрос порции: {chunk_from} — {chunk_to}")
+            print(f"  -> Запрос порции: {chunk_from} - {chunk_to}")
             chunk_postings = self._get_postings_chunk(chunk_from, chunk_to)
             all_postings.extend(chunk_postings)
-            
             current_start = current_end + timedelta(days=1)
-
         return all_postings

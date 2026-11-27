@@ -1,14 +1,11 @@
-"""
-inventory_list.py — GET /keeper/inventory (инвентаризация).
-"""
+# web/routers/keeper/inventory_list.py
 from pathlib import Path
-
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-
 from src.db import get_conn
 from ._dicts import get_warehouses
+from ._queries import get_product_rows, get_offers
 
 router = APIRouter()
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -16,24 +13,40 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
 @router.get("/inventory", response_class=HTMLResponse)
-def keeper_inventory(request: Request):
+def keeper_inventory(
+    request: Request,
+    search:    str = "",
+    platform:  str = "",
+    sort:      str = "name",
+    direction: str = "asc",
+    return_to: str = "/keeper/inventory",
+):
     with get_conn() as conn:
-        rows = conn.execute("""
-            SELECT p.productId AS id, p.offerId AS offer_id, p.baseGameName AS name,
-                   pl.platformName || ' ' || pl.platformVersion AS platform,
-                   COALESCE(s.quantity, 0) AS quantity,
-                   COALESCE(s.warehouseId, 1) AS warehouse_id
-            FROM products p
-            LEFT JOIN stocks s ON s.productId = p.productId
-            LEFT JOIN platforms pl ON pl.platformId = p.platformId
-            WHERE p.isActive = 1
-            ORDER BY p.baseGameName ASC
-            
-        """).fetchall()
-
-        platforms = sorted(list({r["platform"] for r in rows if r["platform"]}))
+        rows = get_product_rows(
+            conn,
+            search=search, platform=platform,
+            sort=sort, direction=direction,
+        )
+        platforms = [r[0] for r in conn.execute(
+            "SELECT DISTINCT platformName || ' ' || platformVersion "
+            "FROM platforms ORDER BY platformName"
+        ).fetchall()]
         warehouses = get_warehouses(conn)
 
-    return templates.TemplateResponse(request, "keeper_inventory.html", {
-        "rows": rows, "platforms": platforms, "warehouses": warehouses,
-    })
+        return templates.TemplateResponse(request, "keeper_inventory.html", {
+            "rows": rows,
+            "platforms": platforms,
+            "warehouses": warehouses,
+            "search": search,
+            "sel_platform": platform,
+            "sort": sort,
+            "direction": direction,
+            "return_to": return_to,
+        })
+
+
+@router.get("/api/offers/{product_id}")
+def get_product_offers(product_id: int):
+    with get_conn() as conn:
+        offers = get_offers(conn, product_id)
+        return {"offers": [dict(o) for o in offers]}

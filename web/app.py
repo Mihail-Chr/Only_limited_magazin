@@ -6,6 +6,8 @@ from pathlib import Path
 
 
 from web.routers import keeper, api, seller, settings
+from web.routers.keeper.inventory_update import router as inventory_update_router
+
 
 app = FastAPI(title="Only_limited_magazin")
 BASE_DIR = Path(__file__).resolve().parent

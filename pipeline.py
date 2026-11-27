@@ -94,7 +94,7 @@ def step_fetch_products(stores: list[dict]) -> bool:
     for store in stores:
         platform = store["platform"]
         store_code = store["store_code"]
-        print(f"  → {platform}/{store_code}...")
+        print(f"  -> {platform}/{store_code}...")
         try:
             result = fetch_products(platform, store_code)
             if result["ok"]:
@@ -152,7 +152,7 @@ def step_fetch_postings(stores: list[dict]) -> bool:
         store_code = store["store_code"]
         date_from = store.get("date_from", "2022-01-01")
         date_to = store.get("date_to", "2026-12-31")
-        print(f"  → {platform}/{store_code} ({date_from}—{date_to})...")
+        print(f"  -> {platform}/{store_code} ({date_from}—{date_to})...")
         try:
             result = fetch_postings(platform, store_code, date_from, date_to)
             if result["ok"]:

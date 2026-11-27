@@ -36,12 +36,28 @@
                     <option value="load_postings">Загрузить движение товаров</option>
                 </select>
             </div>
-            <button id="run-action-btn" class="btn-primary" style="background: #27ae60; padding: 10px 20px; border: none; border-radius: 4px; color: white; font-weight: bold; cursor: pointer;">▶ Выполнить</button>
         </div>
-        <div id="action-result" style="margin-top: 15px; color: #7f8c8d;"></div>
-        <div style="margin-top: 15px;">
+
+        <!-- Блок с датами (скрыт по умолчанию) -->
+        <div id="date-range-block" style="display: none; margin-top: 15px; padding: 10px; background: #f8f9fa; border-radius: 4px; border: 1px solid #ddd;">
+            <div style="display: flex; gap: 10px; align-items: flex-end;">
+                <div>
+                    <label style="display: block; font-weight: bold; margin-bottom: 4px;">С (дата начала):</label>
+                    <input type="date" id="date-from" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                </div>
+                <div>
+                    <label style="display: block; font-weight: bold; margin-bottom: 4px;">По (дата конца):</label>
+                    <input type="date" id="date-to" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top: 15px; display: flex; gap: 10px; align-items: center;">
+            <button id="run-action-btn" class="btn-primary" style="background: #27ae60; padding: 10px 20px; border: none; border-radius: 4px; color: white; font-weight: bold; cursor: pointer;">▶ Выполнить</button>
             <button id="history-btn" class="btn-primary" style="background: #34495e; padding: 8px 16px; border: none; border-radius: 4px; color: white; font-weight: bold; cursor: pointer;">📜 История загрузок</button>
         </div>
+        
+        <div id="action-result" style="margin-top: 15px; color: #7f8c8d;"></div>
     </div>
 
     <!-- Резервная копия -->
@@ -110,13 +126,30 @@
             });
     });
 
+    // Показ/скрытие блока с датами при выборе действия
+    document.getElementById('action-select').addEventListener('change', function () {
+        const dateBlock = document.getElementById('date-range-block');
+        if (this.value === 'load_postings') {
+            dateBlock.style.display = 'block';
+        } else {
+            dateBlock.style.display = 'none';
+        }
+    });
+
     document.getElementById('run-action-btn').addEventListener('click', function () {
         const platform = document.getElementById('platform-select').value;
         const storeCode = document.getElementById('store-select').value;
         const action = document.getElementById('action-select').value;
+        const dateFrom = document.getElementById('date-from').value;
+        const dateTo = document.getElementById('date-to').value;
 
         if (!platform || !storeCode || !action) {
             alert('Выберите площадку, магазин и действие');
+            return;
+        }
+
+        if (action === 'load_postings' && (!dateFrom || !dateTo)) {
+            alert('Укажите период для загрузки движения товаров');
             return;
         }
 
@@ -125,6 +158,10 @@
         fd.append('platform', platform);
         fd.append('store_code', storeCode);
         fd.append('action', action);
+        if (action === 'load_postings') {
+            fd.append('date_from', dateFrom);
+            fd.append('date_to', dateTo);
+        }
 
         fetch('/settings/run_action', {method: 'POST', body: fd})
             .then(res => res.json())

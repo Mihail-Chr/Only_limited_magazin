@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Товары на отгрузку{% endblock %}
+{% block content %}
+<h2>Товары на отгрузку / под заказ</h2>
+<div style="margin-bottom: 20px; display: flex; gap: 10px; align-items: center;">
+    <a href="/seller" class="btn-primary" style="display: inline-block; text-decoration: none; padding: 10px 20px; border-radius: 4px; background: #2c3e50; color: white; font-weight: bold;">← Назад к продавцу</a>
+</div>
+
+<table id="orders-table" style="width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px;">
+    <colgroup>
+        <col style="width: 140px;"> <!-- Заказ -->
+        <col style="width: 100px;"> <!-- Артикул -->
+        <col style="width: 130px;"> <!-- Дата -->
+        <col style="width: 100px;"> <!-- Площадка -->
+        <col style="width: 130px;"> <!-- Магазин -->
+        <col style="width: 110px;"> <!-- Покупатель -->
+        <col style="width: 25%;">   <!-- Товар -->
+        <col style="width: 60px;">  <!-- Кол-во -->
+        <col style="width: 100px;"> <!-- Склад -->
+        <col style="width: 100px;"> <!-- Статус -->
+    </colgroup>
+    <thead style="position: sticky; top: 0; background: #2c3e50; color: white; z-index: 10;">
+        <tr>
+            <th>№ Заказа</th>
+            <th>Артикул</th>
+            <th>Дата</th>
+            <th>Площадка</th>
+            <th>Магазин</th>
+            <th>Покупатель</th>
+            <th>Товар</th>
+            <th>Кол-во</th>
+            <th>Склад</th>
+            <th>Статус</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in rows %}
+        <tr>
+            <td style="white-space: normal; word-break: break-all;">{{ r.order_num }}</td>
+            <td style="white-space: normal; word-break: break-all;">{{ r.offer_id or '—' }}</td>
+            <td>{{ r.display_date[:16] }}</td>
+            <td>{{ r.marketplace }}</td>
+            <td style="white-space: normal; word-break: break-word;">{{ r.store_name }}</td>
+            <td style="white-space: normal; word-break: break-word;">{{ r.buyer }}</td>
+            <td style="white-space: normal; word-break: break-word;">{{ r.product_name }}</td>
+            <td>{{ r.quantity }}</td>
+            <td style="white-space: normal; word-break: break-word;">{{ r.warehouse_name }}</td>
+            <td style="white-space: normal; word-break: break-word;">{{ r.status_ru }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% if not rows %}
+<p style="color: #7f8c8d; margin-top: 20px;">Заказов, ожидающих отгрузки, нет.</p>
+{% endif %}
+{% endblock %}

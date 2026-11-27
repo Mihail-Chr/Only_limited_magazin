@@ -136,13 +136,13 @@ def test_save_product_duplicate_fails(db_conn):
     """Проверка дубля по 8 полям."""
     # Создаем товар
     client.post("/keeper/save_product", data={
-        "mode": "add", "offerId": "DUP-1", "baseGameName": "Dup Game",
+        "mode": "add", "baseGameName": "Dup Game",
         "typeGoodId": 1, "platformId": 3, "quantity": 1, "warehouse_id": 1
     })
     
     # Пытаемся создать второй с такими же полями, но другим offerId
     response = client.post("/keeper/save_product", data={
-        "mode": "add", "offerId": "DUP-2", "baseGameName": "Dup Game",
+        "mode": "add", "baseGameName": "Dup Game",
         "typeGoodId": 1, "platformId": 3, "quantity": 1, "warehouse_id": 1
     })
     assert response.status_code == 400

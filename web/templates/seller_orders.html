@@ -1,107 +1,147 @@
-seller_orders.html
 {% extends "base.html" %}
 {% block title %}История продаж{% endblock %}
 {% block content %}
 <h2>История продаж</h2>
-<div style="margin-bottom: 20px;">
-    <a href="/seller" class="btn-primary" style="display: inline-block; text-decoration: none; padding: 10px 20px; border-radius: 4px; background: #2c3e50; color: white; font-weight: bold;">← Назад к продавцу</a>
+
+<div style="margin-bottom: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <a href="/seller" class="btn-primary">← Назад к продавцу</a>
+    <button id="cancel-btn" class="btn-primary" style="background: #e74c3c;" disabled>❌ Отменить выбранные</button>
 </div>
 
-<form method="get" action="/seller/orders" style="margin-bottom: 20px; display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap;">
-    <div>
-        <label style="display:block; font-weight:bold; margin-bottom:4px;">Дата с:</label>
-        <input type="date" name="date_from" value="{{ date_from }}" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-    </div>
-    <div>
-        <label style="display:block; font-weight:bold; margin-bottom:4px;">Дата по:</label>
-        <input type="date" name="date_to" value="{{ date_to }}" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-    </div>
-    <button type="submit" class="btn-primary" style="background: #3498db; padding: 9px 20px; border: none; border-radius: 4px; color: white; font-weight: bold; cursor: pointer;">🔍 Фильтр</button>
-    <a href="/seller/orders" style="padding: 9px 20px; text-decoration: none; color: #2c3e50; font-weight: bold;">Сбросить</a>
+<form method="get" action="/seller/orders" style="margin-bottom: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <label>Дата с: <input type="date" name="date_from" value="{{ date_from }}"></label>
+    <label>Дата по: <input type="date" name="date_to" value="{{ date_to }}"></label>
+    <input type="hidden" name="sort_date" value="{{ sort_date }}">
+    <input type="hidden" name="sort_status" value="{{ sort_status }}">
+    <button type="submit" class="btn-primary">Применить</button>
 </form>
 
-<table id="orders-table">
-    <thead>
+<table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+    <colgroup>
+        <col style="width: 40px;">
+        <col style="width: 150px;">
+        <col style="width: 140px;">
+        <col style="width: 120px;">
+        <col style="width: 130px;">
+        <col style="width: 25%;"> <!-- Товар - самое широкое -->
+        <col style="width: 60px;">
+        <col style="width: 100px;">
+        <col style="width: 120px;">
+    </colgroup>
+    <thead style="position: sticky; top: 0; background: #2c3e50; color: white; z-index: 10;">
         <tr>
-            <th onclick="sortTable(1)" style="cursor: pointer; user-select: none;">№ Заказа <span id="sort-order-icon">↕</span></th>
-            <th onclick="sortTable(2)" style="cursor: pointer; user-select: none;">Дата <span id="sort-date-icon">↕</span></th>
+            <th><input type="checkbox" id="select-all"></th>
+            <th>№ Заказа</th>
+            <th>
+                <a href="?page={{ page }}&date_from={{ date_from }}&date_to={{ date_to }}&sort_date={{ 'desc' if sort_date == 'asc' else 'asc' }}&sort_status={{ sort_status }}"
+                   style="color: white; text-decoration: none;">
+                    Дата {{ '↑' if sort_date == 'asc' else '↓' }}
+                </a>
+            </th>
             <th>Площадка</th>
             <th>Покупатель</th>
             <th>Товар</th>
             <th>Кол-во</th>
             <th>Цена</th>
+            <th>
+                <a href="?page={{ page }}&date_from={{ date_from }}&date_to={{ date_to }}&sort_date={{ sort_date }}&sort_status={{ 'asc' if sort_status == '' or sort_status == 'desc' else 'desc' }}"
+                   style="color: white; text-decoration: none;">
+                    Статус {{ '↑' if sort_status == 'asc' else '↓' if sort_status == 'desc' else '↕' }}
+                </a>
+            </th>
         </tr>
     </thead>
     <tbody>
-        {% set ns = namespace(current_order="", color_idx=0) %}
         {% for r in rows %}
-            {% if r.order_num != ns.current_order %}
-                {% set ns.current_order = r.order_num %}
-                {% set ns.color_idx = (ns.color_idx + 1) % 2 %}
-            {% endif %}
-            <tr class="{% if ns.color_idx == 1 %}group-1{% else %}group-2{% endif %}" data-order="{{ r.order_num }}" data-date="{{ r.created_at }}">
-                <td>{{ r.order_num }}</td>
-                <td>{{ r.created_at[:16] }}</td>
-                <td>{{ r.marketplace }}</td>
-                <td>{{ r.buyer }}</td>
-                <td>{{ r.product_name }}</td>
-                <td class="num">{{ r.quantity }}</td>
-                <td class="num">{{ "%.2f"|format(r.price) }} ₽</td>
-            </tr>
+        <tr data-item-id="{{ r['item_id'] }}">
+            <td>
+                <input type="checkbox" class="item-checkbox" data-item-id="{{ r['item_id'] }}"
+                       {% if r['isCancelled'] or r['status_ru'] in ['Отменён', 'Доставлен'] %}disabled{% endif %}>
+            </td>
+            <td>{{ r['order_num'] }}</td>
+            <td>{{ r['display_date'][:16] }}</td>
+            <td>{{ r['marketplace'] }}</td>
+            <td>{{ r['buyer'] }}</td>
+            <td style="white-space: normal; word-break: break-word;">{{ r['product_name'] }}</td> <!-- Разрешен перенос -->
+            <td>{{ r['quantity'] }}</td>
+            <td>{{ "%.2f"|format(r['price']) }} ₽</td>
+            <td>{{ r['status_ru'] }}</td>
+        </tr>
         {% endfor %}
     </tbody>
 </table>
 
 {% if not rows %}
-<p style="color: #7f8c8d; margin-top: 20px;">Заказов за выбранный период нет.</p>
+<p>Заказов за выбранный период нет.</p>
 {% endif %}
 
-<style>
-    #orders-table { width: 100%; border-collapse: collapse; }
-    #orders-table th, #orders-table td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
-    #orders-table th { background-color: #f8f9fa; font-weight: bold; }
-    
-    /* Чередование фона для визуального отделения заказов (без синих линий) */
-    .group-1 { background-color: #f9fbfd; }
-    .group-2 { background-color: #eef4f9; }
-</style>
+<div style="margin-top: 20px; display: flex; gap: 10px;">
+    {% if page > 1 %}
+    <a href="?page={{ page - 1 }}&date_from={{ date_from }}&date_to={{ date_to }}&sort_date={{ sort_date }}&sort_status={{ sort_status }}" class="btn-primary">← Назад</a>
+    {% endif %}
+    {% if rows|length == page_size %}
+    <a href="?page={{ page + 1 }}&date_from={{ date_from }}&date_to={{ date_to }}&sort_date={{ sort_date }}&sort_status={{ sort_status }}" class="btn-primary">Вперёд →</a>
+    {% endif %}
+</div>
 
 <script>
-    let sortDirections = { order: 1, date: 1 };
+document.getElementById('select-all').addEventListener('change', function() {
+    document.querySelectorAll('.item-checkbox:not(:disabled)').forEach(cb => {
+        cb.checked = this.checked;
+    });
+    updateCancelBtn();
+});
 
-    function sortTable(colIdx) {
-        const tbody = document.querySelector('#orders-table tbody');
-        const ordersMap = new Map();
-        const rows = Array.from(tbody.querySelectorAll('tr'));
-        
-        rows.forEach(row => {
-            const orderNum = row.dataset.order;
-            if (!ordersMap.has(orderNum)) {
-                ordersMap.set(orderNum, { orderNum, date: row.dataset.date, rows: [] });
+function updateCancelBtn() {
+    const checked = document.querySelectorAll('.item-checkbox:checked').length;
+    document.getElementById('cancel-btn').disabled = checked === 0;
+}
+
+document.querySelectorAll('.item-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateCancelBtn);
+});
+
+document.getElementById('cancel-btn').addEventListener('click', function() {
+    const itemIds = Array.from(document.querySelectorAll('.item-checkbox:checked')).map(cb => parseInt(cb.dataset.itemId));
+    if (itemIds.length === 0) return;
+
+    showConfirm('Отменить ' + itemIds.length + ' позиций?', function() {
+        fetch('/seller/cancel_batch', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({item_ids: itemIds})
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.ok) {
+                showModal(data.message, 'success');
+                setTimeout(function() { location.reload(); }, 1200);
+            } else {
+                showModal(data.error, 'error');
             }
-            ordersMap.get(orderNum).rows.push(row);
         });
+    });
+});
 
-        const ordersArray = Array.from(ordersMap.values());
-        const field = colIdx === 1 ? 'order' : 'date';
-        sortDirections[field] *= -1;
-        const direction = sortDirections[field];
+function showModal(text, type) {
+    document.querySelectorAll('.modal-overlay').forEach(el => el.remove());
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:1000;';
+    const color = type === 'error' ? '#e74c3c' : '#27ae60';
+    modal.innerHTML = '<div style="background:white; padding:24px; border-radius:8px; max-width:500px;"><h3 style="color:' + color + ';">' + (type === 'error' ? 'Ошибка' : 'Успех') + '</h3><p>' + text + '</p><button class="btn-primary" style="background:' + color + ';" onclick="this.closest(\'.modal-overlay\').remove()">ОК</button></div>';
+    document.body.appendChild(modal);
+}
 
-        ordersArray.sort((a, b) => {
-            let valA = field === 'order' ? a.orderNum : a.date;
-            let valB = field === 'order' ? b.orderNum : b.date;
-            return valA.localeCompare(valB) * direction;
-        });
-
-        tbody.innerHTML = '';
-        ordersArray.forEach(order => {
-            order.rows.forEach(row => tbody.appendChild(row));
-        });
-
-        document.getElementById('sort-order-icon').textContent = '↕';
-        document.getElementById('sort-date-icon').textContent = '↕';
-        if (field === 'order') document.getElementById('sort-order-icon').textContent = direction === 1 ? '↑' : '↓';
-        if (field === 'date') document.getElementById('sort-date-icon').textContent = direction === 1 ? '↑' : '↓';
-    }
+function showConfirm(text, onConfirm) {
+    document.querySelectorAll('.modal-overlay').forEach(el => el.remove());
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:1000;';
+    modal.innerHTML = '<div style="background:white; padding:24px; border-radius:8px;"><p>' + text + '</p><div style="display:flex; gap:10px; justify-content:flex-end;"><button class="btn-primary" style="background:#27ae60;" id="confirm-btn">Да</button><button class="btn-primary" style="background:#95a5a6;" id="cancel-btn">Отмена</button></div></div>';
+    document.body.appendChild(modal);
+    modal.querySelector('#confirm-btn').addEventListener('click', function() { modal.remove(); onConfirm(); });
+    modal.querySelector('#cancel-btn').addEventListener('click', function() { modal.remove(); });
+}
 </script>
 {% endblock %}

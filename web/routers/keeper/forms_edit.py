@@ -37,5 +37,6 @@ def edit_product_page(request: Request, product_id: int):
         "ozon_price": ozon_price,
         "mode": "edit",
         "parse_note": prod["parseNote"],
+        
     })
     return templates.TemplateResponse(request, "add_product.html", ctx)

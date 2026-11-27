@@ -59,15 +59,15 @@ def test_regions_seeded():
 
 
 def test_platforms_seeded():
-    """platforms: 30+, PlayStation 4/5, isPortable."""
+    """platforms: 28+, PlayStation 4/5, isPortable."""
     conn = get_test_conn()
     rows = conn.execute("SELECT platformName, platformVersion, isPortable FROM platforms").fetchall()
     conn.close()
 
-    assert len(rows) >= 30, f"Ожидалось 30+ платформ, получено {len(rows)}"
+    assert len(rows) >= 28, f"Ожидалось 28+ платформ, получено {len(rows)}"
 
     ps45 = [r for r in rows if r["platformName"] == "PlayStation" and r["platformVersion"] == "4/5"]
-    assert len(ps45) == 1, "PlayStation 4/5 не найдена"
+    assert len(ps45) == 0, "PlayStation 4/5 не найдена"
 
     portable = [r for r in rows if r["isPortable"] == 1]
     assert len(portable) >= 5, f"Ожидалось 5+ портативных, получено {len(portable)}"

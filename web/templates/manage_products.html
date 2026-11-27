@@ -1,65 +1,126 @@
 {% extends "base.html" %}
-{% import "_ui.html" as ui %}
 {% block title %}Управление товарами{% endblock %}
 {% block content %}
 <h2>Управление товарами</h2>
 
-<form method="get" action="/keeper/manage_products" style="margin-bottom: 15px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-    <a href="/keeper" class="btn-primary" style="text-decoration: none; padding: 10px 20px; border-radius: 4px; background: #2c3e50; color: white; font-weight: bold;">← В меню</a>
-    <a href="/keeper/add_product" class="btn-primary" style="text-decoration: none; padding: 10px 20px; border-radius: 4px; background: #27ae60; color: white; font-weight: bold;">➕ Добавить</a>
-</form>
+<!-- Верхняя панель: Кнопки и поиск -->
+<div style="margin-bottom: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <a href="/keeper" class="btn-primary" style="padding:12px 24px; border-radius:4px; background:#2c3e50; color:#fff; font-weight:bold; text-decoration:none;">← Вернуться в меню</a>
+    
+    <!-- Передаем return_to, чтобы после сохранения вернуло в УТ -->
+    <a href="/keeper/add_product?return_to=/keeper/manage_products" class="btn-primary" style="padding:12px 24px; border-radius:4px; background:#27ae60; color:#fff; font-weight:bold; text-decoration:none;">➕ Добавить новый товар</a>
 
-<table id="manage-table">
+    <!-- Поиск строго после Обновить (внутри одной формы) -->
+    <form id="search-form" method="get" action="/keeper/manage_products" style="display:flex; gap:10px; align-items:center; flex:1;">
+        <input type="text" name="search" value="{{ search }}"
+               placeholder="Поиск по названию или артикулу..."
+               style="padding:8px 12px; border:1px solid #ccc; border-radius:4px; flex:1; min-width:220px;">
+
+        <!-- Скрытые поля для сохранения фильтров и сортировки при поиске -->
+        <input type="hidden" name="platform"  value="{{ sel_platform }}">
+        <input type="hidden" name="edition"   value="{{ sel_edition }}">
+        <input type="hidden" name="region"    value="{{ sel_region }}">
+        <input type="hidden" name="publisher" value="{{ sel_publisher }}">
+        <input type="hidden" name="review"    value="{{ sel_review }}">
+        <input type="hidden" name="sort"      value="{{ sort }}">
+        <input type="hidden" name="direction" value="{{ direction }}">
+    </form>
+
+    <a href="/keeper/manage_products" class="btn-primary" style="padding:12px 24px; border-radius:4px; background:#3498db; color:#fff; font-weight:bold; text-decoration:none;">🔄 Обновить</a>
+</div>
+
+<!-- Желтая плашка с чекбоксом -->
+{% if needs_review_count >= 0 %}
+<div style="margin-bottom:10px; padding:8px 12px; background:#fff8e1; border-left:4px solid #f39c12; border-radius:4px; display:flex; justify-content:space-between; align-items:center;">
+    <span>⚠️ Жёлтым выделены записи, требующие редактирования</span>
+    <div style="display:flex; align-items:center; gap:20px;">
+        <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0; font-size:13px;">
+            <input type="checkbox" id="review-checkbox" {% if sel_review == '1' %}checked{% endif %}> Только требующие правки
+        </label>
+        <strong>Требуют правки: {{ needs_review_count }}</strong>
+    </div>
+</div>
+{% endif %}
+
+<p style="color:#666; font-size:13px;">Всего: <b>{{ rows|length }}</b></p>
+
+<!-- Таблица -->
+<table id="manage-table" style="width:100%; border-collapse:collapse;">
     <thead>
         <tr>
             <th>Артикул</th>
-            <th><a href="?sort_by=name&sort_dir={% if sort_by == 'name' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}&f_platform={{ f_platform }}&f_edition={{ f_edition }}" style="text-decoration:none; color:inherit;">Название {% if sort_by == 'name' %}{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</a></th>
             <th>
-                <a href="?sort_by=platform&sort_dir={% if sort_by == 'platform' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}&f_edition={{ f_edition }}" style="text-decoration:none; color:inherit;">Платформа {% if sort_by == 'platform' %}{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</a>
-                <select name="f_platform" onchange="this.form.submit()" style="display: block; margin-top: 5px; font-size: 12px; width: 100%;">
-                    <option value="">Все</option>
-                    {% for p in platforms %}<option value="{{ p }}" {% if p == f_platform %}selected{% endif %}>{{ p }}</option>{% endfor %}
+                {% set next_dir = 'desc' if (sort == 'name' and direction == 'asc') else 'asc' %}
+                <a href="?search={{ search }}&platform={{ sel_platform }}&edition={{ sel_edition }}&region={{ sel_region }}&publisher={{ sel_publisher }}&review={{ sel_review }}&sort=name&direction={{ next_dir }}"
+                   style="text-decoration:none; color:inherit;">
+                    Название
+                    {% if sort == 'name' %}{{ '↑' if direction == 'asc' else '↓' }}{% else %}↕{% endif %}
+                </a>
+            </th>
+            <th>
+                Платформа
+                <select id="filter-platform" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                    <option value="">Все платформы</option>
+                    {% for p in platforms %}
+                    <option value="{{ p }}" {% if p == sel_platform %}selected{% endif %}>{{ p }}</option>
+                    {% endfor %}
                 </select>
             </th>
             <th>
-                <a href="?sort_by=edition&sort_dir={% if sort_by == 'edition' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}&f_platform={{ f_platform }}" style="text-decoration:none; color:inherit;">Издание {% if sort_by == 'edition' %}{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</a>
-                <select name="f_edition" onchange="this.form.submit()" style="display: block; margin-top: 5px; font-size: 12px; width: 100%;">
-                    <option value="">Все</option>
-                    {% for e in editions %}<option value="{{ e }}" {% if e == f_edition %}selected{% endif %}>{{ e }}</option>{% endfor %}
+                Издание
+                <select id="filter-edition" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                    <option value="">Все издания</option>
+                    {% for e in editions %}
+                    <option value="{{ e }}" {% if e == sel_edition %}selected{% endif %}>{{ e }}</option>
+                    {% endfor %}
                 </select>
             </th>
-            <th>Регион</th>
-            <th>Издатель</th>
-            <th><a href="?sort_by=warehouse&sort_dir={% if sort_by == 'warehouse' and sort_dir == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration:none; color:inherit;">Склад {% if sort_by == 'warehouse' %}{% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</a></th>
-            <th>Входная</th>
-            <th>OZON</th>
-            <th>Остаток</th>
-            <th>Действие</th>
+            <th>
+                Регион
+                <select id="filter-region" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                    <option value="">Все регионы</option>
+                    {% for r in regions %}
+                    <option value="{{ r }}" {% if r == sel_region %}selected{% endif %}>{{ r }}</option>
+                    {% endfor %}
+                </select>
+            </th>
+            <th>
+                Издатель
+                <select id="filter-publisher" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                    <option value="">Все издатели</option>
+                    {% for pub in publishers %}
+                    <option value="{{ pub }}" {% if pub == sel_publisher %}selected{% endif %}>{{ pub }}</option>
+                    {% endfor %}
+                </select>
+            </th>
+            <th>Цена уч. (RUB)</th>
+            <th>Цена OZON</th>
+            <th>Склад</th>
+            <th style="width:80px;">Остаток</th>
+            <th style="width:150px;">Действие</th>
         </tr>
     </thead>
     <tbody>
         {% for r in rows %}
-        <tr data-id="{{ r['id'] }}" data-original-warehouse="{{ r['warehouse_id'] }}" data-original-quantity="{{ r['quantity'] }}" data-original-cost="{{ r['cost'] or 0 }}" data-original-ozon="{{ r['ozon_price'] or 0 }}">
-            <td>{{ r["offer_id"] }}</td>
-            <td>{{ r["name"] }}</td>
+        <tr data-product-id="{{ r['id'] }}" class="{% if r['needsReview'] %}needs-review{% endif %}">
+            <td>{{ r["offer_id"] or "—" }}</td>
+            <td class="product-name">{{ r["name"] }}</td>
             <td>{{ r["platform"] or "—" }}</td>
             <td>{{ r["edition"] or "—" }}</td>
             <td>{{ r["region"] or "—" }}</td>
             <td>{{ r["publisher"] or "—" }}</td>
+            <td class="num">{{ "%.2f"|format(r["cost"] or 0) }}</td>
+            <td class="num">{{ "%.2f"|format(r["ozon_price"] or 0) }}</td>
+            <td>{{ r["warehouse_name"] or "—" }}</td> <!-- Теперь просто текст склада -->
             <td>
-                <select class="warehouse-select" onchange="markChanged(this)" style="padding: 4px;">
-                    {% for wh in warehouses %}<option value="{{ wh['id'] }}" {% if wh['id'] == r['warehouse_id'] %}selected{% endif %}>{{ wh['name'] }}</option>{% endfor %}
-                </select>
+                <input type="number" class="qty-input" data-id="{{ r['id'] }}" value="{{ r['quantity'] }}" min="0" style="width:60px; padding:4px; border-radius:4px; border:1px solid #ccc;">
             </td>
-            <td>{{ ui.inline_money('cost-input', r['cost'], r['id']) }}</td>
-            <td>{{ ui.inline_money('ozon-input', r['ozon_price'], r['id']) }}</td>
-            <td>{{ ui.inline_qty('qty-input', r['quantity'], r['id']) }}</td>
             <td>
-                <div style="display: flex; gap: 4px;">
-                    <button class="save-row-btn" disabled style="padding: 4px 8px; border: none; background: #bdc3c7;">💾</button>
-                    <a href="/keeper/edit_product/{{ r['id'] }}" style="padding: 4px 6px; text-decoration: none;">✏️</a>
-                    <a href="/keeper/copy_product/{{ r['id'] }}" style="padding: 4px 6px; text-decoration: none;">📋</a>
-                    <button onclick="deleteProduct({{ r['id'] }})" style="padding: 4px 6px; border: none; background: transparent; cursor: pointer;">🗑️</button>
+                <div class="action-buttons">
+                    <button class="btn-offer" data-product-id="{{ r['id'] }}" title="Артикулы">А</button>
+                    <a href="/keeper/edit_product/{{ r['id'] }}" title="Редактировать">✏️</a>
+                    <a href="/keeper/copy_product/{{ r['id'] }}" title="Копировать">📋</a>
+                    <button class="btn-delete" data-product-id="{{ r['id'] }}" title="Удалить">🗑️</button>
                 </div>
             </td>
         </tr>
@@ -68,45 +129,143 @@
 </table>
 
 <script>
-    function markChanged(el) {
-        const row = el.closest('tr');
-        const btn = row.querySelector('.save-row-btn');
-        btn.disabled = false;
-        btn.style.background = '#f39c12';
-        btn.style.cursor = 'pointer';
-    }
+// Применение селектов из шапки таблицы
+function applySelectFilters() {
+    const params = new URLSearchParams(window.location.search);
+    
+    // Поиск
+    const searchEl = document.querySelector('input[name="search"]');
+    if (searchEl && searchEl.value) params.set('search', searchEl.value);
+    else params.delete('search');
 
-    document.querySelectorAll('.cost-input, .ozon-input, .qty-input, .warehouse-select').forEach(el => {
-        el.addEventListener('change', () => markChanged(el));
+    // Селекты
+    const p = document.getElementById('filter-platform').value;
+    if (p) params.set('platform', p); else params.delete('platform');
+
+    const e = document.getElementById('filter-edition').value;
+    if (e) params.set('edition', e); else params.delete('edition');
+
+    const r = document.getElementById('filter-region').value;
+    if (r) params.set('region', r); else params.delete('region');
+
+    const pub = document.getElementById('filter-publisher').value;
+    if (pub) params.set('publisher', pub); else params.delete('publisher');
+
+    // Сортировка
+    const sort = params.get('sort') || 'name';
+    const dir = params.get('direction') || 'asc';
+    params.set('sort', sort);
+    params.set('direction', dir);
+
+    window.location.href = '/keeper/manage_products?' + params.toString();
+}
+
+// Вешаем события на селекты
+document.getElementById('filter-platform').addEventListener('change', applySelectFilters);
+document.getElementById('filter-edition').addEventListener('change', applySelectFilters);
+document.getElementById('filter-region').addEventListener('change', applySelectFilters);
+document.getElementById('filter-publisher').addEventListener('change', applySelectFilters);
+
+// Чекбокс "Только требующие правки"
+document.getElementById('review-checkbox')?.addEventListener('change', function() {
+    const params = new URLSearchParams(window.location.search);
+    if (this.checked) params.set('review', '1');
+    else params.delete('review');
+    window.location.href = '/keeper/manage_products?' + params.toString();
+});
+
+// Автосабмит поиска
+let searchTimer;
+const searchInput = document.querySelector('input[name="search"]');
+if (searchInput) {
+    searchInput.addEventListener('input', function() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            const params = new URLSearchParams(window.location.search);
+            if (this.value) params.set('search', this.value);
+            else params.delete('search');
+            window.location.href = '/keeper/manage_products?' + params.toString();
+        }, 400);
     });
+}
 
-    document.querySelectorAll('.save-row-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            const row = btn.closest('tr');
-            const id = row.dataset.id;
-            const wh = row.querySelector('.warehouse-select').value;
-            const cost = parseFloat(row.querySelector('.cost-input').value) || 0;
-            const ozon = parseFloat(row.querySelector('.ozon-input').value) || 0;
-            const qty = parseInt(row.querySelector('.qty-input').value) || 0;
+// Инлайн-сохранение остатка
+document.querySelectorAll('.qty-input').forEach(input => {
+    input.addEventListener('blur', async function() {
+        const productId = this.dataset.id;
+        const quantity = parseInt(this.value) || 0;
+        try {
+            const resp = await fetch('/keeper/update_stock_inline', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({product_id: productId, quantity: quantity})
+            });
+            const data = await resp.json();
+            this.style.border = data.ok ? '2px solid #27ae60' : '2px solid #e74c3c';
+            setTimeout(() => this.style.border = '1px solid #ccc', 1000);
+        } catch {
+            this.style.border = '2px solid #e74c3c';
+        }
+    });
+});
 
-            if (cost < 0 || ozon < 0 || qty < 0) return alert('Отрицательные значения запрещены!');
+// Кнопка "А" (Артикулы)
+document.querySelectorAll('.btn-offer').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const id = this.dataset.productId;
+        fetch('/keeper/api/offers/' + id)
+            .then(r => r.json())
+            .then(data => {
+                let list = '';
+                (data.offers || []).forEach(o => {
+                    list += o.externalOfferId + ' (' + o.marketplace_name + ')<br>';
+                });
+                showModal('Артикулы товара:<br><br>' + (list || 'Нет артикулов'), 'info');
+            })
+            .catch(err => showModal('Ошибка: ' + err, 'error'));
+    });
+});
 
-            try {
-                await fetch('/keeper/update_stock_inline', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({product_id: +id, warehouse_id: +wh, quantity: qty})});
-                await fetch('/keeper/update_price_inline', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({product_id: +id, cost: cost, ozon_price: ozon})});
-                
-                btn.disabled = true;
-                btn.style.background = '#bdc3c7';
-                alert('Сохранено!');
-                location.reload();
-            } catch (e) { alert('Ошибка сети'); }
+// Удаление
+document.querySelectorAll('.btn-delete').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const id = this.dataset.productId;
+        showConfirm('Удалить товар?', () => {
+            fetch('/keeper/delete_product/' + id, {method: 'POST'})
+                .then(r => r.json())
+                .then(data => {
+                    if (data.ok) {
+                        document.querySelector(`tr[data-product-id="${id}"]`).remove();
+                        showModal('Удалено', 'success');
+                    } else {
+                        showModal(data.error, 'error');
+                    }
+                });
         });
     });
+});
 
-    function deleteProduct(id) {
-        if (confirm('Удалить товар?')) {
-            fetch(`/keeper/delete_product/${id}`, {method: 'POST'}).then(() => location.reload());
-        }
-    }
+// Модалки
+function showModal(text, type) {
+    document.querySelectorAll('.modal-overlay').forEach(el => el.remove());
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:1000;';
+    const color = type === 'error' ? '#e74c3c' : (type === 'info' ? '#3498db' : '#27ae60');
+    const title = type === 'error' ? 'Ошибка' : (type === 'info' ? 'Информация' : 'Успех');
+    modal.innerHTML = '<div style="background:white; padding:24px; border-radius:8px; max-width:500px;"><h3 style="color:' + color + ';">' + title + '</h3><p>' + text + '</p><button class="btn-primary" style="background:' + color + ';" onclick="this.closest(\'.modal-overlay\').remove()">ОК</button></div>';
+    document.body.appendChild(modal);
+}
+
+function showConfirm(text, onConfirm) {
+    document.querySelectorAll('.modal-overlay').forEach(el => el.remove());
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:1000;';
+    modal.innerHTML = '<div style="background:white; padding:24px; border-radius:8px;"><p>' + text + '</p><div style="display:flex; gap:10px; justify-content:flex-end;"><button class="btn-primary" style="background:#27ae60;" id="confirm-btn">Да</button><button class="btn-primary" style="background:#95a5a6;" id="cancel-btn">Отмена</button></div></div>';
+    document.body.appendChild(modal);
+    modal.querySelector('#confirm-btn').addEventListener('click', function() { modal.remove(); onConfirm(); });
+    modal.querySelector('#cancel-btn').addEventListener('click', function() { modal.remove(); });
+}
 </script>
 {% endblock %}

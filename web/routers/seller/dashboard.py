@@ -11,18 +11,19 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 @router.get("/", response_class=HTMLResponse)
 def seller_dashboard(request: Request):
     with get_conn() as conn:
-        # Получаем список складов
         warehouses = conn.execute("SELECT warehouseId, name FROM warehouses WHERE isActive = 1 ORDER BY sortOrder").fetchall()
-        
-        # Формируем запрос для получения остатков по складам
+
         rows = conn.execute("""
-            SELECT p.productId AS id, p.offerId AS offer_id, p.baseGameName AS name,
+            SELECT p.productId AS id,
+                   o.externalOfferId AS offer_id,
+                   p.baseGameName AS name,
                    pl.platformName || ' ' || pl.platformVersion AS platform,
                    l.price AS ozon_price,
                    s.warehouseId AS warehouse_id,
                    w.name AS warehouse_name,
                    s.quantity
             FROM products p
+            LEFT JOIN offerIds o ON o.productId = p.productId AND o.storeId = 1
             LEFT JOIN platforms pl ON pl.platformId = p.platformId
             LEFT JOIN listings l ON l.productId = p.productId AND l.storeId = 1
             JOIN stocks s ON s.productId = p.productId

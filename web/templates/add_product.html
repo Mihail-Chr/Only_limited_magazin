@@ -4,14 +4,8 @@
 {% block content %}
 <h2>{% if mode == 'edit' %}Редактирование{% elif mode == 'copy' %}Копирование{% else %}Добавление{% endif %} товара</h2>
 
-
-
 <div style="margin-bottom: 20px;">
-    {% if mode in ['edit', 'copy'] %}
     <a href="/keeper/manage_products" class="btn-primary" style="display: inline-block; text-decoration: none; padding: 10px 20px; border-radius: 4px; background: #2c3e50; color: white; font-weight: bold;">← Назад к товарам</a>
-    {% else %}
-    <a href="/keeper/manage_products" class="btn-primary" style="display: inline-block; text-decoration: none; padding: 10px 20px; border-radius: 4px; background: #2c3e50; color: white; font-weight: bold;">← Назад к товарам</a>
-    {% endif %}
 </div>
 
 {% if mode in ['edit', 'copy'] %}
@@ -23,13 +17,8 @@
 
 <form id="product-form" autocomplete="off">
     <input type="hidden" name="mode" value="{{ mode }}">
+    <input type="hidden" name="return_to" value="{{ return_to or '/keeper/manage_products' }}">
     {% if mode == 'edit' %}<input type="hidden" name="product_id" value="{{ product['productId'] }}">{% endif %}
-
-    <div class="form-group">
-        <label>Артикул (offerId):</label>
-        <input type="text" name="offerId" value="{{ product['offerId'] if product else '' }}"
-               {% if mode == 'edit' %}readonly style="background:#ecf0f1;"{% else %}required{% endif %} style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-    </div>
 
     <div class="form-group">
         <label>Тип товара:</label>
@@ -129,8 +118,9 @@
             const data = await resp.json();
             if (data.ok) {
                 showResultModal('Сохранено', 'success');
-                setTimeout(() => window.location.href = '/keeper/manage_products', 800);
-            } else {
+                const back = fd.get('return_to') || '/keeper/manage_products';
+                setTimeout(() => window.location.href = back, 800);
+            }else {
                 showResultModal('Ошибка: ' + (data.error || 'неизвестная'), 'error');
             }
         } catch (err) {
@@ -138,7 +128,7 @@
         }
     }
 
-    // Модалки (можно вынести в _ui.html, но пока оставим здесь)
+    // Модалки
     function showConfirmModal(html, onConfirm) {
         document.querySelectorAll('.modal-overlay').forEach(el => el.remove());
         const modal = document.createElement('div');

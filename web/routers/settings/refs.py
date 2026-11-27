@@ -5,10 +5,9 @@ settings/refs.py — POST /settings/add_item, POST /settings/delete_item.
 Проверка на использование при удалении (внешние ключи).
 """
 import sqlite3
-import web
+import time
 from fastapi import APIRouter, Form
 from fastapi.responses import JSONResponse
-
 
 from src.db import get_conn
 

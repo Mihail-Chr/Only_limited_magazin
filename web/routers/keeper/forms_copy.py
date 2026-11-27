@@ -38,5 +38,6 @@ def copy_product_page(request: Request, product_id: int):
         "ozon_price": ozon_price,
         "mode": "copy",
         "parse_note": prod["parseNote"],
+        
     })
     return templates.TemplateResponse(request, "add_product.html", ctx)

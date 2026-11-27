@@ -12,6 +12,12 @@ from pathlib import Path
 from .config import settings
 
 
+def _get_db_path() -> Path:
+    """Возвращает путь к БД: тестовый (из env) или рабочий (из конфига)."""
+    db_path_str = os.getenv("TEST_DB_PATH")
+    return Path(db_path_str) if db_path_str else settings.db_path
+
+
 @contextmanager
 def get_conn():
     """
@@ -19,14 +25,8 @@ def get_conn():
 
     Автоматически закрывает соединение (даже при ошибке).
     Включает PRAGMA foreign_keys = ON и journal_mode = WAL.
-
-    Использование:
-        with get_conn() as conn:
-            conn.execute("SELECT ...")
     """
-    db_path_str = os.getenv("TEST_DB_PATH")
-    db_path = Path(db_path_str) if db_path_str else settings.db_path
-
+    db_path = _get_db_path()
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
@@ -41,9 +41,12 @@ def get_conn():
 
 def init_db() -> None:
     """Создаёт БД из schema.sql (удаляет старую, если есть)."""
-    db_path = Path(settings.db_path)
+    db_path = _get_db_path()  # <--- ТЕПЕРЬ БЕРЁТ TEST_DB_PATH, ЕСЛИ ОН ЕСТЬ
+    
+    # Удаляем только если файл существует
     if db_path.exists():
         db_path.unlink()
+        
     schema = (Path(__file__).parent / "schema.sql").read_text(encoding="utf-8")
     with get_conn() as conn:
         conn.executescript(schema)
