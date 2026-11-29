@@ -1,9 +1,7 @@
 # web/routers/keeper/_queries.py
-# Общие SQL-запросы для Инвентаризации и УТ.
-# Серверная фильтрация + сортировка (SQLite).
 
 def _build_filters(search, platform, edition, region, publisher, needs_review_only):
-    """Возвращает (sql_where, params) — общий кусок для обеих веток UNION."""
+    """Возвращает (sql_where, params) — общий кусок для фильтрации."""
     where = []
     params = []
 
@@ -45,17 +43,11 @@ def get_product_rows(
     region: str = "",
     publisher: str = "",
     needs_review_only: bool = False,
+    warehouse_id: int = 0,  # 0 = Все склады
     sort: str = "name",
     direction: str = "asc",
 ):
-    """
-    Правила отображения (утверждены 2026-11-24):
-      - Не 0 только на одном складе  -> 1 строка (этот склад).
-      - Все позиции 0 или позиций нет -> 1 строка: склад 1, количество 0.
-      - Не 0 на обоих складах         -> 2 строки (каждая со своим количеством).
-      - Всегда минимум одна строка.
-    """
-    # Белый список сортируемых колонок — защита от инъекций
+    # Белый список сортируемых колонок
     sort_map = {
         "name":     "name COLLATE NOCASE",
         "platform": "platform COLLATE NOCASE",
@@ -68,21 +60,34 @@ def get_product_rows(
         search, platform, edition, region, publisher, needs_review_only
     )
 
-    # Часть 1: склады с положительным остатком
-        # Часть 1: склады с положительным остатком
-    sql_part1 = (
+    # Если warehouse_id = 0 (Все склады) — группируем и суммируем
+    if warehouse_id == 0:
+        group_by = "GROUP BY p.productId"
+        select_qty = "SUM(s.quantity) AS quantity"
+        select_wh_id = "0 AS warehouse_id"
+        select_wh_name = "'Все склады' AS warehouse_name"
+        stock_join = "LEFT JOIN stocks s ON s.productId = p.productId"
+    else:
+        # Конкретный склад — берем его остатки
+        group_by = "" # Не группируем, будет одна строка на склад
+        select_qty = "COALESCE(s.quantity, 0) AS quantity"
+        select_wh_id = "? AS warehouse_id"  # Параметр
+        select_wh_name = "w.name AS warehouse_name"
+        stock_join = "LEFT JOIN stocks s ON s.productId = p.productId AND s.warehouseId = ? AND s.quantity > 0"
+        params = [warehouse_id] + params # Важно: параметры для JOIN идут первыми в запросе!
+        params = params + [warehouse_id] # И для SELECT
+
+    sql = (
         "SELECT p.productId AS id, "
         "       p.baseGameName AS name, "
         "       pl.platformName || ' ' || pl.platformVersion AS platform, "
         "       ed.editionName AS edition, "
         "       r.regionName   AS region, "
         "       pub.publisherName AS publisher, "
-        "       s.quantity AS quantity, "
-        "       s.warehouseId AS warehouse_id, "
-        "       w.name AS warehouse_name, "
-        "       p.restore, "
-        "       p.needsReview, "
-        "       p.cost, "        
+        f"       {select_qty}, "
+        f"       {select_wh_id}, "
+        f"       {select_wh_name}, "
+        "       p.restore, p.needsReview, p.cost, "
         "       (SELECT COALESCE("
         "            (SELECT price FROM listings WHERE storeId = 1 AND productId = p.productId), "
         "            (SELECT salePrice FROM salesOrderItems WHERE productId = p.productId AND salePrice > 0 ORDER BY salesOrderItemId DESC LIMIT 1)"
@@ -90,48 +95,18 @@ def get_product_rows(
         "       (SELECT oi.externalOfferId FROM offerIds oi "
         "         WHERE oi.productId = p.productId AND oi.storeId = 1 LIMIT 1) AS offer_id "
         "FROM products p "
-        "JOIN stocks s ON s.productId = p.productId AND s.quantity > 0 "
-        "JOIN warehouses w ON w.warehouseId = s.warehouseId "
+        f"{stock_join} "
+        "LEFT JOIN warehouses w ON w.warehouseId = s.warehouseId "
         "LEFT JOIN platforms pl ON pl.platformId = p.platformId "
         "LEFT JOIN editionTypes ed ON ed.editionId = p.editionId "
         "LEFT JOIN regions r ON r.regionId = p.regionId "
         "LEFT JOIN publishers pub ON pub.publisherId = p.publisherId "
-        + where_sql
+        f"{where_sql} "
+        f"{group_by} "
+        f"ORDER BY {order_col} {order_dir}"
     )
 
-    # Часть 2 (fallback): товары без положительных остатков
-    sql_part2 = (
-        "SELECT p.productId, "
-        "       p.baseGameName, "
-        "       pl.platformName || ' ' || pl.platformVersion, "
-        "       ed.editionName, "
-        "       r.regionName, "
-        "       pub.publisherName, "
-        "       0, "  
-        "       1, "  
-        "       w1.name, " 
-        "       p.restore, "
-        "       p.needsReview, "
-        "       p.cost, "       
-        "       (SELECT COALESCE("
-        "            (SELECT price FROM listings WHERE storeId = 1 AND productId = p.productId), "
-        "            (SELECT salePrice FROM salesOrderItems WHERE productId = p.productId AND salePrice > 0 ORDER BY salesOrderItemId DESC LIMIT 1)"
-        "        )), "
-        "       (SELECT oi.externalOfferId FROM offerIds oi "
-        "         WHERE oi.productId = p.productId AND oi.storeId = 1 LIMIT 1) "
-        "FROM products p "
-        "JOIN warehouses w1 ON w1.warehouseId = 1 "
-        "LEFT JOIN platforms pl ON pl.platformId = p.platformId "
-        "LEFT JOIN editionTypes ed ON ed.editionId = p.editionId "
-        "LEFT JOIN regions r ON r.regionId = p.regionId "
-        "LEFT JOIN publishers pub ON pub.publisherId = p.publisherId "
-        + where_sql +
-        " AND NOT EXISTS (SELECT 1 FROM stocks s2 "
-        "                 WHERE s2.productId = p.productId AND s2.quantity > 0)"
-    )
-
-    sql = f"SELECT * FROM ({sql_part1} UNION ALL {sql_part2}) ORDER BY {order_col} {order_dir}"
-    return conn.execute(sql, params + params).fetchall()
+    return conn.execute(sql, params).fetchall()
 
 
 def get_needs_review_count(conn):

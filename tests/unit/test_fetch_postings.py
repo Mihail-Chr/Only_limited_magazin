@@ -575,3 +575,21 @@ def test_fetch_postings_empty_price(monkeypatch, tmp_path, test_conn):
     item = test_conn.execute("SELECT salePrice FROM salesOrderItems").fetchone()
     assert item["salePrice"] == 0.0
     assert len(result["warnings"]) > 0   
+
+def test_fetch_postings_handles_missing_client_id_suffix(monkeypatch):
+    """Если в .env переменные названы без _CLIENT_ID (например, _ID), скрипт должен выдать ошибку."""
+    from src.scripts.fetch_postings import fetch_postings
+
+    monkeypatch.setenv("TEST_DB_PATH", TEST_DB_PATH)
+    # Эмулируем ошибку с сервера: ключи есть, но названы не так
+    monkeypatch.setenv("OZON_LIMITED_GAMES_ID", "test_id")
+    monkeypatch.setenv("OZON_LIMITED_GAMES_KEY", "test_key")
+
+    # Очищаем правильные названия
+    monkeypatch.delenv("OZON_LIMITED_GAMES_CLIENT_ID", raising=False)
+    monkeypatch.delenv("OZON_LIMITED_GAMES_API_KEY", raising=False)
+
+    result = fetch_postings("ozon", "limited_games", "2026-11-01", "2026-11-08", client=None)
+    
+    assert result["ok"] is False
+    assert "env" in result["error"].lower() or "ключ" in result["error"].lower()

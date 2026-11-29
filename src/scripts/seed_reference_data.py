@@ -274,6 +274,7 @@ def seed_adjustmentTypes(conn):
 
 def seed_warehouses(conn):
     warehouses = [
+        (0, 'warehouse0','Все склады', 1, 0),
         (1, 'warehouse1', 'Виталий', 1, 10),
         (2, 'warehouse2', 'Вениамин', 1, 20),
     ]

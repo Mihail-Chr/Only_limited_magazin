@@ -3,20 +3,16 @@
 {% block content %}
 <h2>Управление товарами</h2>
 
-<!-- Верхняя панель: Кнопки и поиск -->
+<!-- Верхняя панель -->
 <div style="margin-bottom: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
     <a href="/keeper" class="btn-primary" style="padding:12px 24px; border-radius:4px; background:#2c3e50; color:#fff; font-weight:bold; text-decoration:none;">← Вернуться в меню</a>
-    
-    <!-- Передаем return_to, чтобы после сохранения вернуло в УТ -->
     <a href="/keeper/add_product?return_to=/keeper/manage_products" class="btn-primary" style="padding:12px 24px; border-radius:4px; background:#27ae60; color:#fff; font-weight:bold; text-decoration:none;">➕ Добавить новый товар</a>
 
-    <!-- Поиск строго после Обновить (внутри одной формы) -->
     <form id="search-form" method="get" action="/keeper/manage_products" style="display:flex; gap:10px; align-items:center; flex:1;">
         <input type="text" name="search" value="{{ search }}"
                placeholder="Поиск по названию или артикулу..."
                style="padding:8px 12px; border:1px solid #ccc; border-radius:4px; flex:1; min-width:220px;">
 
-        <!-- Скрытые поля для сохранения фильтров и сортировки при поиске -->
         <input type="hidden" name="platform"  value="{{ sel_platform }}">
         <input type="hidden" name="edition"   value="{{ sel_edition }}">
         <input type="hidden" name="region"    value="{{ sel_region }}">
@@ -29,7 +25,7 @@
     <a href="/keeper/manage_products" class="btn-primary" style="padding:12px 24px; border-radius:4px; background:#3498db; color:#fff; font-weight:bold; text-decoration:none;">🔄 Обновить</a>
 </div>
 
-<!-- Желтая плашка с чекбоксом -->
+<!-- Желтая плашка -->
 {% if needs_review_count >= 0 %}
 <div style="margin-bottom:10px; padding:8px 12px; background:#fff8e1; border-left:4px solid #f39c12; border-radius:4px; display:flex; justify-content:space-between; align-items:center;">
     <span>⚠️ Жёлтым выделены записи, требующие редактирования</span>
@@ -42,16 +38,35 @@
 </div>
 {% endif %}
 
+<!-- Фильтр по складу (вынесен в форму, чтобы сохранять при поиске) -->
+<form id="warehouse-form" method="get" action="/keeper/manage_products" style="margin-bottom:15px; display:flex; gap:10px; align-items:center;">
+    <label style="font-weight:bold;">Склад:</label>
+    <select name="warehouse_id" onchange="this.form.submit()" style="padding:8px; border:1px solid #ccc; border-radius:4px;">
+        {% for w in warehouses %}
+        <option value="{{ w['id'] }}" {% if w['id'] == sel_warehouse_id %}selected{% endif %}>{{ w['name'] }}</option>
+        {% endfor %}
+    </select>
+
+    <!-- Скрытые поля для сохранения остальных фильтров -->
+    <input type="hidden" name="search"    value="{{ search }}">
+    <input type="hidden" name="platform"  value="{{ sel_platform }}">
+    <input type="hidden" name="edition"   value="{{ sel_edition }}">
+    <input type="hidden" name="region"    value="{{ sel_region }}">
+    <input type="hidden" name="publisher" value="{{ sel_publisher }}">
+    <input type="hidden" name="review"    value="{{ sel_review }}">
+    <input type="hidden" name="sort"      value="{{ sort }}">
+    <input type="hidden" name="direction" value="{{ direction }}">
+</form>
+
 <p style="color:#666; font-size:13px;">Всего: <b>{{ rows|length }}</b></p>
 
-<!-- Таблица -->
 <table id="manage-table" style="width:100%; border-collapse:collapse;">
     <thead>
         <tr>
             <th>Артикул</th>
             <th>
                 {% set next_dir = 'desc' if (sort == 'name' and direction == 'asc') else 'asc' %}
-                <a href="?search={{ search }}&platform={{ sel_platform }}&edition={{ sel_edition }}&region={{ sel_region }}&publisher={{ sel_publisher }}&review={{ sel_review }}&sort=name&direction={{ next_dir }}"
+                <a href="?search={{ search }}&platform={{ sel_platform }}&edition={{ sel_edition }}&region={{ sel_region }}&publisher={{ sel_publisher }}&review={{ sel_review }}&warehouse_id={{ sel_warehouse_id }}&sort=name&direction={{ next_dir }}"
                    style="text-decoration:none; color:inherit;">
                     Название
                     {% if sort == 'name' %}{{ '↑' if direction == 'asc' else '↓' }}{% else %}↕{% endif %}
@@ -59,7 +74,7 @@
             </th>
             <th>
                 Платформа
-                <select id="filter-platform" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                <select onchange="applyFilter('platform', this.value)" style="display:block; margin-top:4px; font-size:12px; padding:2px; border-radius:4px; width:100%;">
                     <option value="">Все платформы</option>
                     {% for p in platforms %}
                     <option value="{{ p }}" {% if p == sel_platform %}selected{% endif %}>{{ p }}</option>
@@ -68,7 +83,7 @@
             </th>
             <th>
                 Издание
-                <select id="filter-edition" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                <select onchange="applyFilter('edition', this.value)" style="display:block; margin-top:4px; font-size:12px; padding:2px; border-radius:4px; width:100%;">
                     <option value="">Все издания</option>
                     {% for e in editions %}
                     <option value="{{ e }}" {% if e == sel_edition %}selected{% endif %}>{{ e }}</option>
@@ -77,7 +92,7 @@
             </th>
             <th>
                 Регион
-                <select id="filter-region" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                <select onchange="applyFilter('region', this.value)" style="display:block; margin-top:4px; font-size:12px; padding:2px; border-radius:4px; width:100%;">
                     <option value="">Все регионы</option>
                     {% for r in regions %}
                     <option value="{{ r }}" {% if r == sel_region %}selected{% endif %}>{{ r }}</option>
@@ -86,7 +101,7 @@
             </th>
             <th>
                 Издатель
-                <select id="filter-publisher" style="display:block; margin-top:4px; font-size:12px; padding:2px 4px; border-radius:4px; width:100%;">
+                <select onchange="applyFilter('publisher', this.value)" style="display:block; margin-top:4px; font-size:12px; padding:2px; border-radius:4px; width:100%;">
                     <option value="">Все издатели</option>
                     {% for pub in publishers %}
                     <option value="{{ pub }}" {% if pub == sel_publisher %}selected{% endif %}>{{ pub }}</option>
@@ -96,7 +111,7 @@
             <th>Цена уч. (RUB)</th>
             <th>Цена OZON</th>
             <th>Склад</th>
-            <th style="width:80px;">Остаток</th>
+            <th style="width:120px;">Остаток</th>
             <th style="width:150px;">Действие</th>
         </tr>
     </thead>
@@ -111,13 +126,23 @@
             <td>{{ r["publisher"] or "—" }}</td>
             <td class="num">{{ "%.2f"|format(r["cost"] or 0) }}</td>
             <td class="num">{{ "%.2f"|format(r["ozon_price"] or 0) }}</td>
-            <td>{{ r["warehouse_name"] or "—" }}</td> <!-- Теперь просто текст склада -->
+            <td>{{ r["warehouse_name"] or "—" }}</td>
             <td>
-                <input type="number" class="qty-input" data-id="{{ r['id'] }}" value="{{ r['quantity'] }}" min="0" style="width:60px; padding:4px; border-radius:4px; border:1px solid #ccc;">
+                <input type="number" class="qty-input"
+                       data-id="{{ r['id'] }}"
+                       data-warehouse-id="{{ r['warehouse_id'] }}"
+                       value="{{ r['quantity'] }}" min="0"
+                       style="width:60px; padding:4px; border-radius:4px; border:1px solid #ccc;"
+                       {% if sel_warehouse_id == 0 %}disabled{% endif %}>
             </td>
             <td>
                 <div class="action-buttons">
                     <button class="btn-offer" data-product-id="{{ r['id'] }}" title="Артикулы">А</button>
+                    
+                    {% if sel_warehouse_id != 0 %}
+                        <button class="btn-save" data-product-id="{{ r['id'] }}" data-warehouse-id="{{ r['warehouse_id'] }}" title="Сохранить">💾</button>
+                    {% endif %}
+                    
                     <a href="/keeper/edit_product/{{ r['id'] }}" title="Редактировать">✏️</a>
                     <a href="/keeper/copy_product/{{ r['id'] }}" title="Копировать">📋</a>
                     <button class="btn-delete" data-product-id="{{ r['id'] }}" title="Удалить">🗑️</button>
@@ -129,42 +154,13 @@
 </table>
 
 <script>
-// Применение селектов из шапки таблицы
-function applySelectFilters() {
+// Сбор фильтров и перезагрузка
+function applyFilter(field, value) {
     const params = new URLSearchParams(window.location.search);
-    
-    // Поиск
-    const searchEl = document.querySelector('input[name="search"]');
-    if (searchEl && searchEl.value) params.set('search', searchEl.value);
-    else params.delete('search');
-
-    // Селекты
-    const p = document.getElementById('filter-platform').value;
-    if (p) params.set('platform', p); else params.delete('platform');
-
-    const e = document.getElementById('filter-edition').value;
-    if (e) params.set('edition', e); else params.delete('edition');
-
-    const r = document.getElementById('filter-region').value;
-    if (r) params.set('region', r); else params.delete('region');
-
-    const pub = document.getElementById('filter-publisher').value;
-    if (pub) params.set('publisher', pub); else params.delete('publisher');
-
-    // Сортировка
-    const sort = params.get('sort') || 'name';
-    const dir = params.get('direction') || 'asc';
-    params.set('sort', sort);
-    params.set('direction', dir);
-
+    if (value) params.set(field, value);
+    else params.delete(field);
     window.location.href = '/keeper/manage_products?' + params.toString();
 }
-
-// Вешаем события на селекты
-document.getElementById('filter-platform').addEventListener('change', applySelectFilters);
-document.getElementById('filter-edition').addEventListener('change', applySelectFilters);
-document.getElementById('filter-region').addEventListener('change', applySelectFilters);
-document.getElementById('filter-publisher').addEventListener('change', applySelectFilters);
 
 // Чекбокс "Только требующие правки"
 document.getElementById('review-checkbox')?.addEventListener('change', function() {
@@ -189,23 +185,44 @@ if (searchInput) {
     });
 }
 
-// Инлайн-сохранение остатка
-document.querySelectorAll('.qty-input').forEach(input => {
-    input.addEventListener('blur', async function() {
-        const productId = this.dataset.id;
-        const quantity = parseInt(this.value) || 0;
-        try {
-            const resp = await fetch('/keeper/update_stock_inline', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({product_id: productId, quantity: quantity})
-            });
-            const data = await resp.json();
-            this.style.border = data.ok ? '2px solid #27ae60' : '2px solid #e74c3c';
-            setTimeout(() => this.style.border = '1px solid #ccc', 1000);
-        } catch {
-            this.style.border = '2px solid #e74c3c';
-        }
+// Смена цвета кнопки сохранения
+document.querySelectorAll('#manage-table tbody tr').forEach(tr => {
+    tr.querySelectorAll('input').forEach(el => {
+        el.addEventListener('input', () => {
+            const btn = tr.querySelector('.btn-save');
+            if (btn) btn.style.background = '#f39c12';
+        });
+    });
+});
+
+// Сохранение остатка (только когда склад выбран)
+document.querySelectorAll('.btn-save').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const self = this;
+        const productId = this.dataset.productId;
+        const warehouseId = this.dataset.warehouseId;
+        const row = this.closest('tr');
+        const quantity = row.querySelector('.qty-input').value;
+
+        fetch('/keeper/update_stock_inline', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                product_id: parseInt(productId),
+                warehouse_id: parseInt(warehouseId),
+                quantity: parseInt(quantity)
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.ok) {
+                self.style.background = '';
+                showModal('Сохранено', 'success');
+            } else {
+                showModal(data.error, 'error');
+            }
+        })
+        .catch(err => showModal('Ошибка сети: ' + err, 'error'));
     });
 });
 

@@ -1,6 +1,6 @@
 # web/routers/keeper/inventory_list.py
 from pathlib import Path
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Query
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from src.db import get_conn
@@ -19,12 +19,14 @@ def keeper_inventory(
     platform:  str = "",
     sort:      str = "name",
     direction: str = "asc",
+    warehouse_id: int = 0,  # 0 = Все склады
     return_to: str = "/keeper/inventory",
 ):
     with get_conn() as conn:
         rows = get_product_rows(
             conn,
             search=search, platform=platform,
+            warehouse_id=warehouse_id,
             sort=sort, direction=direction,
         )
         platforms = [r[0] for r in conn.execute(
@@ -41,6 +43,7 @@ def keeper_inventory(
             "sel_platform": platform,
             "sort": sort,
             "direction": direction,
+            "sel_warehouse_id": warehouse_id, # Передаем выбранный склад
             "return_to": return_to,
         })
 

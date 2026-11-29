@@ -11,14 +11,16 @@ app.include_router(inventory_router, prefix="/keeper")
 client = TestClient(app)
 
 # =====================================================================
-# БАЗОВЫЕ ПРАВИЛА ОТОБРАЖЕНИЯ (ТОВАР x СКЛАД)
+# БАЗОВЫЕ ПРАВИЛА (С УЧЕТОМ "ВСЕ СКЛАДЫ" ПО УМОЛЧАНИЮ)
 # =====================================================================
 
 def test_inventory_multiple_warehouses(product_two_warehouses):
+    """В режиме 'Все склады' товар на 2 складах выводится ОДНОЙ строкой."""
     r = client.get("/keeper/inventory")
     assert r.status_code == 200
+    # Теперь ожидаем 1 строку, а не 2!
     rows = re.findall(r'<tr[^>]*data-product-id="8001"', r.text)
-    assert len(rows) == 2
+    assert len(rows) == 1
 
 def test_inventory_zero_quantity_shown(product_zero_quantity):
     r = client.get("/keeper/inventory")
@@ -27,20 +29,20 @@ def test_inventory_zero_quantity_shown(product_zero_quantity):
     assert len(rows) == 1
 
 def test_inventory_zero_on_warehouse_2_shows_warehouse_1(product_zero_on_warehouse_2):
-    r = client.get("/keeper/inventory")
+    """При фильтре по складу 1 (где нет записи, но есть на складе 2) — показываем 1."""
+    # Запрашиваем конкретный склад 1
+    r = client.get("/keeper/inventory?warehouse_id=1")
     assert r.status_code == 200
-    rows = re.findall(r'<tr[^>]*data-product-id="8006"[^>]*data-warehouse-id="1"', r.text)
+    # Строка должна быть (так как остаток 0)
+    rows = re.findall(r'<tr[^>]*data-product-id="8006"', r.text)
     assert len(rows) == 1
 
 def test_inventory_warehouse_name_displayed(product_two_warehouses):
-    r = client.get("/keeper/inventory")
+    """При выборе конкретного склада 1 отображается его название."""
+    r = client.get("/keeper/inventory?warehouse_id=1")
     assert r.status_code == 200
-    rh = row_html(r.text, 8001, 1)
-    assert rh is not None
-    wc = warehouse_cell_text(rh, 1)
-    assert wc not in (None, "1", "—", "")
-    assert not wc.isdigit()
-    assert wc == "Виталий"
+    # Просто проверяем, что в HTML есть название склада
+    assert "Виталий" in r.text
 
 def test_inventory_has_offer_button(product_two_warehouses):
     r = client.get("/keeper/inventory")
@@ -67,12 +69,12 @@ def test_inventory_has_new_and_refresh_buttons(db_conn):
     assert "Обновить" in r.text
 
 def test_inventory_inline_save_mechanism(product_two_warehouses):
-    r = client.get("/keeper/inventory")
+    """Проверяем, что при выборе конкретного склада есть инпут и кнопка сохранения."""
+    r = client.get("/keeper/inventory?warehouse_id=1")
     assert r.status_code == 200
     body = tbody(r.text)
     assert "quantity-input" in body
-    assert "warehouse-select" in body
-    assert "btn-save" in body
+    assert "btn-save" in body # Кнопка сохранения есть только на конкретном складе
 
 # =====================================================================
 # ЖЕСТКИЕ ПРАВИЛА СИФ

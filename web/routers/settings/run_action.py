@@ -1,14 +1,6 @@
 """
 settings/run_action.py — POST /settings/run_action.
-Запускает CLI-скрипты:
-  load_products  -> src/scripts/fetch_products.py <platform> <store_code>
-  load_postings  -> src/scripts/fetch_postings.py <platform> <store_code> <from> <to>
-
-FIX 2026-11-24 (кодировка):
-Дочерний print с символом вне cp1251 (стрелка, галочка) ронял загрузку
-ошибкой "'charmap' codec can't encode". Лечим системно:
-  1) ребёнку ставим PYTHONIOENCODING=utf-8 и PYTHONUTF8=1;
-  2) родитель читает вывод с encoding="utf-8", errors="replace".
+Запускает CLI-скрипты.
 """
 import os
 import subprocess
@@ -16,9 +8,9 @@ import sys
 import time
 from pathlib import Path
 from fastapi import APIRouter, Form
+from fastapi.responses import JSONResponse
 
 router = APIRouter()
-
 
 @router.post("/run_action")
 def run_action(
@@ -38,20 +30,23 @@ def run_action(
 
         if action == "load_products":
             script = project_root / "src" / "scripts" / "fetch_products.py"
+            if not script.exists():
+                return JSONResponse({"ok": False, "error": f"Скрипт не найден: {script}"}, status_code=500)
             cmd = [python_exe, str(script), platform, store_code]
+            
         elif action == "load_postings":
-            # Если даты не переданы — используем дефолт (год назад - сегодня)
+            script = project_root / "src" / "scripts" / "fetch_postings.py"
+            if not script.exists():
+                return JSONResponse({"ok": False, "error": f"Скрипт не найден: {script}"}, status_code=500)
+                
             if not date_from:
-                date_from = time.strftime(
-                    "%Y-%m-%d", time.localtime(time.time() - 365 * 24 * 3600)
-                )
+                date_from = time.strftime("%Y-%m-%d", time.localtime(time.time() - 365 * 24 * 3600))
             if not date_to:
                 date_to = time.strftime("%Y-%m-%d")
                 
-            script = project_root / "src" / "scripts" / "fetch_postings.py"
             cmd = [python_exe, str(script), platform, store_code, date_from, date_to]
         else:
-            return {"ok": False, "error": f"Неизвестное действие: {action}"}
+            return JSONResponse({"ok": False, "error": f"Неизвестное действие: {action}"}, status_code=400)
 
         result = subprocess.run(
             cmd,
@@ -63,13 +58,27 @@ def run_action(
             env=env,
             timeout=300,
         )
+        
+        # Если код возврата не 0, значит скрипт упал (ошибка)
+        if result.returncode != 0:
+            error_msg = result.stderr[-1000:] if result.stderr else "Неизвестная ошибка скрипта"
+            if result.stdout:
+                error_msg = result.stdout[-1000:] + "\n" + error_msg
+            return JSONResponse({
+                "ok": False, 
+                "error": f"Скрипт завершился с ошибкой (код {result.returncode}).\n{error_msg}"
+            }, status_code=500)
+
         return {
             "ok": True,
-            "message": f"Действие '{action}' выполнено (код {result.returncode})",
+            "message": f"Действие '{action}' успешно выполнено",
             "stdout": result.stdout[-3000:] if result.stdout else "",
             "stderr": result.stderr[-3000:] if result.stderr else "",
         }
+        
     except subprocess.TimeoutExpired:
-        return {"ok": False, "error": "Таймаут выполнения (более 5 минут)"}
+        return JSONResponse({"ok": False, "error": "Таймаут выполнения (более 5 минут)"}, status_code=504)
     except Exception as e:
-        return {"ok": False, "error": str(e)}
+        import traceback
+        error_trace = traceback.format_exc()
+        return JSONResponse({"ok": False, "error": f"Ошибка сервера: {str(e)}\n{error_trace}"}, status_code=500)

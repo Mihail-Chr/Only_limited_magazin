@@ -21,6 +21,7 @@ def manage_products(
     region:    str = "",
     publisher: str = "",
     review:    str = "",      # "1" — только требующие правки
+    warehouse_id: int = 0,
     sort:      str = "name",
     direction: str = "asc",
     return_to: str = "/keeper/manage_products",
@@ -31,7 +32,7 @@ def manage_products(
         rows = get_product_rows(
             conn,
             search=search, platform=platform, edition=edition,
-            region=region, publisher=publisher,
+            region=region, publisher=publisher,warehouse_id=warehouse_id,
             needs_review_only=needs_review_only,
             sort=sort, direction=direction,
         )
@@ -68,5 +69,6 @@ def manage_products(
             "sel_review": review,
             "sort": sort,
             "direction": direction,
+            "sel_warehouse_id": warehouse_id,
             "return_to": return_to,
         })

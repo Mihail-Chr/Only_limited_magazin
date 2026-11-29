@@ -13,14 +13,15 @@ app.include_router(inventory_update_router, prefix="/keeper")
 client = TestClient(app)
 
 # =====================================================================
-# БАЗОВЫЕ ПРАВИЛА ОТОБРАЖЕНИЯ
+# БАЗОВЫЕ ПРАВИЛА
 # =====================================================================
 
 def test_manage_products_multiple_warehouses(product_two_warehouses):
+    """В режиме 'Все склады' товар выводится одной строкой."""
     r = client.get("/keeper/manage_products")
     assert r.status_code == 200
     rows = re.findall(r'<tr[^>]*data-product-id="8001"', r.text)
-    assert len(rows) == 2
+    assert len(rows) == 1
 
 def test_manage_products_zero_quantity_shown(product_zero_quantity):
     r = client.get("/keeper/manage_products")
@@ -29,16 +30,14 @@ def test_manage_products_zero_quantity_shown(product_zero_quantity):
     assert len(rows) == 1
 
 def test_manage_products_zero_on_warehouse_2_shows_warehouse_1(product_zero_on_warehouse_2):
-    r = client.get("/keeper/manage_products")
+    r = client.get("/keeper/manage_products?warehouse_id=1")
     assert r.status_code == 200
-    rows = re.findall(r'<tr[^>]*data-product-id="8006"[^>]*', r.text) # Убрали обязательное data-warehouse-id="1", т.к. в шаблоне его нет
+    rows = re.findall(r'<tr[^>]*data-product-id="8006"', r.text)
     assert len(rows) == 1
 
 def test_manage_products_warehouse_name_displayed(product_two_warehouses):
-    r = client.get("/keeper/manage_products")
+    r = client.get("/keeper/manage_products?warehouse_id=2")
     assert r.status_code == 200
-    rh = row_html(r.text, 8001, 2)
-    # В УТ нет селекта склада, поэтому проверяем просто наличие текста "Вениамин" в строке
     assert "Вениамин" in r.text
 
 def test_manage_products_has_offer_button(product_two_warehouses):
@@ -60,6 +59,7 @@ def test_manage_products_has_new_and_refresh_buttons(db_conn):
     assert "Обновить" in r.text
 
 def test_manage_products_action_buttons(product_two_warehouses):
+    """Проверяем кнопки. Кнопка сохранения (btn-save) есть только при выборе склада."""
     r = client.get("/keeper/manage_products")
     assert r.status_code == 200
     body = tbody(r.text)
@@ -67,13 +67,19 @@ def test_manage_products_action_buttons(product_two_warehouses):
     assert "/keeper/edit_product/" in body
     assert "/keeper/copy_product/" in body
     assert "btn-delete" in body
-    # Кнопки btn-save больше нет, сохранение по blur
+    # Кнопки btn-save нет в режиме "Все склады" (disabled)
+    assert "btn-save" not in body
+    
+    # Проверяем, что на конкретном складе кнопка есть
+    r2 = client.get("/keeper/manage_products?warehouse_id=1")
+    body2 = tbody(r2.text)
+    assert "btn-save" in body2
 
 def test_manage_products_inline_save_mechanism(product_two_warehouses):
-    r = client.get("/keeper/manage_products")
+    r = client.get("/keeper/manage_products?warehouse_id=1")
     assert r.status_code == 200
     body = tbody(r.text)
-    assert "qty-input" in body # Вместо quantity-input
+    assert "qty-input" in body  # <--- ИЗМЕНЕНО: в УТ класс qty-input
 
 # --- needsReview ---
 
@@ -136,23 +142,11 @@ def test_manage_products_server_search_filter(products_for_sif):
     assert 'data-product-id="7002"' not in r.text
 
 def test_manage_products_server_platform_filter(products_for_sif):
-    """Правило СиФ: Фильтр платформы в УТ работает на сервере."""
-    # Товар 7002 создан с platformId=1. 
-    # В seed platformId=1 - это PlayStation (или другая). 
-    # Запрашиваем по тому имени, которое реально в БД.
-    from src.db import get_conn
-    from tests.unit.conftest import TEST_DB_PATH
-    import sqlite3
-    conn = sqlite3.connect(TEST_DB_PATH)
-    conn.row_factory = sqlite3.Row
-    p = conn.execute("SELECT platformName, platformVersion FROM platforms WHERE platformId = 1").fetchone()
-    platform_str = f"{p['platformName']} {p['platformVersion']}"
-    conn.close()
-
-    r = client.get(f"/keeper/manage_products?platform={platform_str}")
+    r = client.get("/keeper/manage_products?platform=PlayStation 5")
     assert r.status_code == 200
-    assert 'data-product-id="7002"' in r.text
-    assert 'data-product-id="7001"' not in r.text
+    assert 'data-product-id="7001"' in r.text
+    assert 'data-product-id="7003"' in r.text
+    assert 'data-product-id="7002"' not in r.text
 
 def test_manage_products_server_sorting(products_for_sif):
     r_asc = client.get("/keeper/manage_products?sort=name&direction=asc")

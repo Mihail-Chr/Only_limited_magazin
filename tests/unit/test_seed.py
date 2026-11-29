@@ -184,17 +184,18 @@ def test_adjustmentTypes_seeded():
 
 
 def test_warehouses_seeded():
-    """warehouses: 2 склада (Виталий id=1, Вениамин id=2)."""
+    """warehouses: 3 склада (Виталий id=1, Вениамин id=2 'Все склады' id=0 )."""
     conn = get_test_conn()
     rows = conn.execute("SELECT warehouseId, name FROM warehouses").fetchall()
     conn.close()
 
-    assert len(rows) == 2, f"Ожидалось 2 склада, получено {len(rows)}"
+    assert len(rows) == 3, f"Ожидалось 3 склада, получено {len(rows)}"
     names = {r["name"] for r in rows}
     assert "Виталий" in names
     assert "Вениамин" in names
-    vit = [r for r in rows if r["name"] == "Виталий"]
-    assert vit[0]["warehouseId"] == 1
+    assert 'Все склады' in names
+    vit = [r for r in rows if r["name"] == "Все склады"]
+    assert vit[0]["warehouseId"] == 0
 
 
 def test_marketplaces_seeded():
