@@ -10,6 +10,18 @@ from pathlib import Path
 from fastapi import APIRouter, Form
 from fastapi.responses import JSONResponse
 
+# --- ИМПОРТ И ЗАГРУЗКА .ENV (на самом верху) ---
+try:
+    from dotenv import load_dotenv
+    # Загружаем .env из корня проекта
+    env_path = Path("/var/www/only_limited/.env")
+    if env_path.exists():
+        load_dotenv(env_path)
+    else:
+        load_dotenv()  # Если на локальном компьютере
+except ImportError:
+    pass # Если dotenv не установлен, пропускаем (не роняем приложение)
+
 router = APIRouter()
 
 @router.post("/run_action")
@@ -23,6 +35,8 @@ def run_action(
     try:
         project_root = Path(__file__).resolve().parent.parent.parent.parent
         python_exe = sys.executable
+        
+        # Копируем текущие переменные окружения
         env = os.environ.copy()
         env["PYTHONPATH"] = str(project_root)
         env["PYTHONIOENCODING"] = "utf-8"
@@ -59,7 +73,6 @@ def run_action(
             timeout=300,
         )
         
-        # Если код возврата не 0, значит скрипт упал (ошибка)
         if result.returncode != 0:
             error_msg = result.stderr[-1000:] if result.stderr else "Неизвестная ошибка скрипта"
             if result.stdout:
