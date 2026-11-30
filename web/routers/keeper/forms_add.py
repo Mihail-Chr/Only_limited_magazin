@@ -12,7 +12,7 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 @router.get("/add_product", response_class=HTMLResponse)
 def add_product_page(
     request: Request,
-    return_to: str = "/keeper/manage_products"  # <-- Вот эта строка нужна
+    return_to: str = "/keeper/manage_products" # <--- ДОБАВЛЕНО
 ):
     with get_conn() as conn:
         ctx = get_dictionaries(conn)
@@ -24,6 +24,6 @@ def add_product_page(
         "ozon_price": None,
         "mode": "add",
         "parse_note": None,
-        "return_to": return_to,  # <-- И эта
+        "return_to": return_to, # <--- ПЕРЕДАЕМ В ШАБЛОН
     })
     return templates.TemplateResponse(request, "add_product.html", ctx)

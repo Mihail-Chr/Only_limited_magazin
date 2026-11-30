@@ -169,3 +169,53 @@ def test_inventory_products_warehouse_select_has_no_duplicates(db_conn):
     # В одной строке должен быть только один селект с value="0"
     # Считаем количество селектов склада и количество value="0"
     assert body.count('row-warehouse-select') == body.count('<option value="0"')
+
+# =====================================================================
+# ТЕСТЫ НА БАГИ С ВИДИМОСТЬЮ (Защита от случайного скрытия)
+# =====================================================================
+
+def test_manage_products_specific_warehouse_input_not_disabled(product_two_warehouses):
+    """При выборе конкретного склада инпут НЕ должен быть disabled в HTML."""
+    # Запрашиваем конкретный склад (1 = Виталий)
+    r = client.get("/keeper/manage_products?warehouse_id=1")
+    assert r.status_code == 200
+    body = tbody(r.text)
+    
+    # Ищем инпут для товара 8001
+    # В регулярке ищем input, у которого есть value="5" (остаток на складе 1)
+    # И проверяем, что в этом теге нет слова disabled
+    import re
+    input_match = re.search(r'<input[^>]*value="5"[^>]*>', body)
+    assert input_match is not None, "Не найден инпут с остатком 5"
+    input_tag = input_match.group(0)
+    
+    assert 'disabled' not in input_tag, "Инпут не должен быть disabled при выборе конкретного склада"
+
+def test_manage_products_specific_warehouse_btn_visible(product_two_warehouses):
+    """При выборе конкретного склада кнопка сохранения НЕ должна быть скрыта через display:none в HTML."""
+    r = client.get("/keeper/manage_products?warehouse_id=1")
+    assert r.status_code == 200
+    body = tbody(r.text)
+    
+    # Ищем кнопку btn-save-row для товара 8001
+    import re
+    # Ищем кнопку, которая идет после btn-offer
+    btn_match = re.search(r'<button[^>]*class="btn-save-row"[^>]*>', body)
+    assert btn_match is not None, "Кнопка btn-save-row не найдена"
+    btn_tag = btn_match.group(0)
+    
+    # В HTML не должно быть style="display:none" для этой кнопки, если склад выбран
+    assert 'display:none' not in btn_tag, "Кнопка не должна быть скрыта через display:none в HTML при выборе склада"
+
+def test_manage_products_all_warehouses_btn_hidden(product_two_warehouses):
+    """При выборе 'Все склады' (0) кнопка сохранения должна быть скрыта в HTML."""
+    r = client.get("/keeper/manage_products?warehouse_id=0")
+    assert r.status_code == 200
+    body = tbody(r.text)
+    
+    import re
+    btn_match = re.search(r'<button[^>]*class="btn-save-row"[^>]*>', body)
+    assert btn_match is not None, "Кнопка btn-save-row не найдена"
+    btn_tag = btn_match.group(0)
+    
+    assert 'display:none' in btn_tag, "Кнопка должна быть скрыта через display:none при выборе 'Все склады'"

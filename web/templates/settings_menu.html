@@ -144,13 +144,12 @@
         const dateTo = document.getElementById('date-to').value;
 
         if (!platform || !storeCode || !action) {
-            alert('Выберите площадку, магазин и действие');
-            return;
+             showResultModal('Выберите площадку, магазин и действие', 'error');
+             return;
         }
-
         if (action === 'load_postings' && (!dateFrom || !dateTo)) {
-            alert('Укажите период для загрузки движения товаров');
-            return;
+             showResultModal('Укажите период для загрузки движения товаров', 'error');
+             return;
         }
 
         const modal = showResultModal('Выполняется...', 'info');

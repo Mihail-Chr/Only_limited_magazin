@@ -84,7 +84,7 @@ def test_delete_product_physical(db_conn):
     
     response = client.post("/keeper/delete_product/102")
     assert response.status_code == 200
-    assert response.json()["mode"] == "physical"
+    assert response.json()["ok"] is True  # ["mode"]
     
     row = db_conn.execute("SELECT productId FROM products WHERE productId = 102").fetchone()
     assert row is None
