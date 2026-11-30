@@ -3,6 +3,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 from web.routers import keeper, api, seller, settings
@@ -23,6 +25,7 @@ app.include_router(keeper.router)
 app.include_router(api.router)
 app.include_router(seller.router)
 app.include_router(settings.router)
+
 
 # =====================================================================
 # БАЗОВЫЕ РОУТЫ

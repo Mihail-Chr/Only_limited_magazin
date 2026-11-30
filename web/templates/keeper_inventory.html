@@ -3,44 +3,18 @@
 {% block content %}
 <h2>Инвентаризация</h2>
 
-<div style="margin-bottom: 15px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+<div style="margin-bottom: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
     <a href="/keeper" class="btn-primary">← В меню</a>
-    <a href="/keeper/add_product?return_to=/keeper/inventory" class="btn-primary" style="background:#27ae60;">➕ Добавить товар</a>
-    <button onclick="location.reload()" class="btn-primary" style="background:#3498db;">🔄 Обновить</button>
+    <a href="/keeper/add_product?return_to=/keeper/inventory" class="btn-primary" style="background:#27ae60;">➕ Добавить</a>
+    <a href="/keeper/inventory" class="btn-primary" style="background:#3498db;">🔄 Обновить</a>
+
+    <form id="search-form" method="get" action="/keeper/inventory" style="display:flex; gap:10px; align-items:center; flex:1;">
+        <input type="text" name="search" value="{{ search }}" placeholder="Поиск..." style="padding:8px 12px; border:1px solid #ccc; border-radius:4px; flex:1;">
+        <input type="hidden" name="platform" value="{{ sel_platform }}">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        <input type="hidden" name="direction" value="{{ direction }}">
+    </form>
 </div>
-
-<form id="filter-form" method="get" action="/keeper/inventory" style="margin-bottom:15px;">
-    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-        <div style="flex:1; min-width:220px;">
-            <label style="font-size:12px; color:#666;">Поиск</label>
-            <input type="text" name="search" value="{{ search }}"
-                   placeholder="Поиск по названию..."
-                   style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px;">
-        </div>
-
-        <!-- ВЫБОР СКЛАДА -->
-        <div>
-            <label style="font-size:12px; color:#666;">Склад</label>
-            <select name="warehouse_id" onchange="this.form.submit()" style="padding:8px; border:1px solid #ccc; border-radius:4px;">
-                {% for w in warehouses %}
-                <option value="{{ w['id'] }}" {% if w['id'] == sel_warehouse_id %}selected{% endif %}>{{ w['name'] }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <div>
-            <label style="font-size:12px; color:#666;">Платформа</label>
-            <select name="platform" onchange="this.form.submit()" style="padding:8px; border:1px solid #ccc; border-radius:4px;">
-                <option value="">Все платформы</option>
-                {% for p in platforms %}
-                <option value="{{ p }}" {% if p == sel_platform %}selected{% endif %}>{{ p }}</option>
-                {% endfor %}
-            </select>
-        </div>
-    </div>
-    <input type="hidden" name="sort" value="{{ sort }}">
-    <input type="hidden" name="direction" value="{{ direction }}">
-</form>
 
 <p style="color:#666; font-size:13px;">Всего: <b>{{ rows|length }}</b></p>
 
@@ -49,41 +23,49 @@
         <tr>
             <th style="width:30px;">Л</th>
             <th>
-                {% set next_dir = 'desc' if (sort == 'name' and direction == 'asc') else 'asc' %}
-                <a href="?search={{ search }}&platform={{ sel_platform }}&warehouse_id={{ sel_warehouse_id }}&sort=name&direction={{ next_dir }}" style="text-decoration:none; color:inherit;">
-                    Наименование
-                    {% if sort == 'name' %}{{ '↑' if direction == 'asc' else '↓' }}{% else %}↕{% endif %}
+                <a href="?search={{ search }}&platform={{ sel_platform }}&sort=name&direction={% if sort == 'name' and direction == 'asc' %}desc{% else %}asc{% endif %}" style="text-decoration:none; color:inherit;">
+                    Наименование {% if sort == 'name' %}{{ '↑' if direction == 'asc' else '↓' }}{% else %}↕{% endif %}
                 </a>
             </th>
-            <th>Платформа</th>
+            <th>
+                Платформа
+                <select onchange="applyFilter('platform', this.value)" style="display:block; margin-top:4px; font-size:12px; padding:2px; width:100%;">
+                    <option value="">Все платформы</option>
+                    {% for p in platforms %}<option value="{{ p }}" {% if p == sel_platform %}selected{% endif %}>{{ p }}</option>{% endfor %}
+                </select>
+            </th>
             <th>Издание</th>
             <th>Издатель</th>
-            <th>Склад</th>
+            <th style="width:150px;">Склад</th>
             <th style="width:100px;">Кол-во</th>
-            <th style="width:90px;">Действие</th>
+            <th style="width:120px;">Действие</th>
         </tr>
     </thead>
     <tbody>
         {% for r in rows %}
-        <tr data-product-id="{{ r['id'] }}" data-warehouse-id="{{ r['warehouse_id'] }}">
-            <td>{% if r['restore'] %}<span class="restore-badge">✓</span>{% endif %}</td>
+        <tr data-product-id="{{ r['id'] }}">
+            <!-- КОЛОНКА "Л" (Лицензия) -->
+            <td>{% if r['restore'] %}<span class="restore-badge" style="color:green; font-weight:bold;">✓</span>{% endif %}</td>
+            
             <td class="product-name">{{ r['name'] }}</td>
             <td>{{ r['platform'] or '—' }}</td>
             <td>{{ r['edition'] or '—' }}</td>
             <td>{{ r['publisher'] or '—' }}</td>
-            <td>{{ r['warehouse_name'] or '—' }}</td>
             <td>
-                <!-- ВАЖНО: Если Все склады (0), то disabled -->
-                <input type="number" class="inline-input quantity-input"
-                       data-product-id="{{ r['id'] }}" value="{{ r['quantity'] }}" min="0"
-                       {% if sel_warehouse_id == 0 %}disabled{% endif %}>
+                <select class="row-warehouse-select" data-product-id="{{ r['id'] }}" style="padding:4px; border:1px solid #ccc; border-radius:4px; width:100%;">
+                    {% for w in warehouses %}
+                    <option value="{{ w['id'] }}" {% if w['id'] == r['warehouse_id'] %}selected{% endif %}>{{ w['name'] }}</option>
+                    {% endfor %}
+                </select>
             </td>
             <td>
-                <button class="btn-offer" data-product-id="{{ r['id'] }}" title="Артикулы">А</button>
-                <!-- Кнопка сохранить нужна только для конкретного склада -->
-                {% if sel_warehouse_id != 0 %}
-                <button class="btn-save" data-product-id="{{ r['id'] }}" title="Записать">💾</button>
-                {% endif %}
+                <input type="number" class="row-qty-input" data-product-id="{{ r['id'] }}" value="{{ r['quantity'] }}" min="0" style="width:60px; padding:4px; border-radius:4px; border:1px solid #ccc;" {% if r['warehouse_id'] == 0 %}disabled{% endif %}>
+            </td>
+            <td>
+                <div class="action-buttons" style="display:flex; gap:2px; align-items:center;">
+                    <button class="btn-offer" data-product-id="{{ r['id'] }}" title="Артикулы" style="font-size:16px; padding:2px 4px; background:none; border:none; cursor:pointer; color:#3498db;">А</button>
+                    <button class="btn-save-row" data-product-id="{{ r['id'] }}" title="Сохранить" style="font-size:16px; padding:2px 4px; background:none; border:none; cursor:pointer; {% if r['warehouse_id'] == 0 %}display:none;{% endif %}">💾</button>
+                </div>
             </td>
         </tr>
         {% endfor %}
@@ -91,76 +73,100 @@
 </table>
 
 <script>
-// JS для поиска и сохранения (оставьте как было, но добавьте проверку на disabled)
-let searchTimer;
-const searchInput = document.querySelector('input[name="search"]');
-if (searchInput) {
-    searchInput.addEventListener('input', function() {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => this.form.submit(), 400);
-    });
+// --- 1. Поиск и Фильтры ---
+function applyFilter(field, value) {
+    const params = new URLSearchParams(window.location.search);
+    if (value) params.set(field, value); else params.delete(field);
+    window.location.href = '/keeper/inventory?' + params.toString();
 }
 
-// Смена цвета кнопки
-document.querySelectorAll('#inventory-table tbody tr').forEach(tr => {
-    tr.querySelectorAll('input, select').forEach(el => {
-        const mark = () => {
-            const btn = tr.querySelector('.btn-save');
-            if (btn) btn.style.background = '#f39c12';
-        };
-        el.addEventListener('input', mark);
-        el.addEventListener('change', mark);
+document.querySelector('input[name="search"]')?.addEventListener('input', function() {
+    clearTimeout(this._t);
+    this._t = setTimeout(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (this.value) params.set('search', this.value); else params.delete('search');
+        window.location.href = '/keeper/inventory?' + params.toString();
+    }, 400);
+});
+
+// --- 2. Смена склада в строке ---
+document.querySelectorAll('.row-warehouse-select').forEach(sel => {
+    sel.addEventListener('change', function() {
+        const productId = this.dataset.productId;
+        const warehouseId = this.value;
+        const row = this.closest('tr');
+        const qtyInput = row.querySelector('.row-qty-input');
+        const btnSave = row.querySelector('.btn-save-row');
+
+        fetch(`/keeper/api/get_stock?product_id=${productId}&warehouse_id=${warehouseId}`)
+            .then(r => r.json())
+            .then(data => {
+                qtyInput.value = data.quantity;
+                if (warehouseId === '0') {
+                    qtyInput.disabled = true;
+                    if(btnSave) btnSave.style.display = 'none';
+                } else {
+                    qtyInput.disabled = false;
+                    if(btnSave) btnSave.style.display = 'inline-block';
+                }
+            });
     });
 });
 
-// Сохранение
-document.querySelectorAll('.btn-save').forEach(btn => {
+// --- 3. Сохранение остатка (💾) ---
+document.querySelectorAll('.btn-save-row').forEach(btn => {
     btn.addEventListener('click', function() {
-        const self = this;
         const productId = this.dataset.productId;
         const row = this.closest('tr');
-        const quantity = row.querySelector('.quantity-input').value;
-        const warehouseId = row.dataset.warehouseId; // Берем ID склада из строки
+        const warehouseId = row.querySelector('.row-warehouse-select').value;
+        const quantity = row.querySelector('.row-qty-input').value;
 
         fetch('/keeper/update_stock_inline', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                product_id: parseInt(productId),
-                warehouse_id: parseInt(warehouseId),
-                quantity: parseInt(quantity)
-            })
+            body: JSON.stringify({ product_id: parseInt(productId), warehouse_id: parseInt(warehouseId), quantity: parseInt(quantity) })
         })
         .then(r => r.json())
         .then(data => {
-            if (data.ok) {
-                self.style.background = '';
-                showModal('Сохранено', 'success');
-            } else {
-                showModal(data.error, 'error');
+            if (data.ok) { 
+                this.style.background = ''; 
+                showModal('Сохранено', 'success'); // <--- ИЗМЕНЕНО: используем showModal
             }
-        })
-        .catch(err => showModal('Ошибка сети: ' + err, 'error'));
+            else { 
+                showModal('Ошибка: ' + data.error, 'error'); // <--- ИЗМЕНЕНО
+            }
+        });
     });
 });
 
-// Кнопка "А" и модалка (без изменений)
+// --- 4. КНОПКА "А" (АРТИКУЛЫ) ---
 document.querySelectorAll('.btn-offer').forEach(btn => {
     btn.addEventListener('click', function() {
-        const productId = this.dataset.productId;
-        fetch('/keeper/api/offers/' + productId)
+        const id = this.dataset.productId;
+        fetch('/keeper/api/offers/' + id)
             .then(r => r.json())
             .then(data => {
                 let list = '';
                 (data.offers || []).forEach(o => {
                     list += o.externalOfferId + ' (' + o.marketplace_name + ')<br>';
                 });
+                // Показываем всплывающее окно
                 showModal('Артикулы товара:<br><br>' + (list || 'Нет артикулов'), 'info');
             })
-            .catch(err => showModal('Ошибка загрузки артикулов: ' + err, 'error'));
+            .catch(err => alert('Ошибка загрузки артикулов: ' + err));
     });
 });
 
-function showModal(text, type) { /* ... код без изменений ... */ }
+// --- 5. Модальное окно (чтобы не использовать alert) ---
+function showModal(text, type) {
+    document.querySelectorAll('.modal-overlay').forEach(el => el.remove());
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; align-items:center; justify-content:center; z-index:1000;';
+    const color = type === 'error' ? '#e74c3c' : (type === 'info' ? '#3498db' : '#27ae60');
+    const title = type === 'error' ? 'Ошибка' : (type === 'info' ? 'Информация' : 'Успех');
+    modal.innerHTML = '<div style="background:white; padding:24px; border-radius:8px; max-width:500px;"><h3 style="color:' + color + ';">' + title + '</h3><p>' + text + '</p><button class="btn-primary" style="background:' + color + ';" onclick="this.closest(\'.modal-overlay\').remove()">ОК</button></div>';
+    document.body.appendChild(modal);
+}
 </script>
 {% endblock %}

@@ -147,3 +147,12 @@ def test_save_product_duplicate_fails(db_conn):
     })
     assert response.status_code == 400
     assert "уже есть" in response.json()["error"]
+
+def test_validation_error_is_clean(db_conn):
+    response = client.post("/keeper/save_product", data={
+        "mode": "add", "baseGameName": "Test Game",
+        "typeGoodId": 1, "platformId": 3, "quantity": 1, "warehouse_id": 1,
+        "releaseYear": 5555,
+    })
+    assert response.status_code == 400
+    assert "Год" in response.json()["error"]

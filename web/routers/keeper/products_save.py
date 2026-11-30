@@ -53,6 +53,11 @@ async def save_product(request: Request):
         return error("Тип товара обязателен")
     if not data["platformId"]:
         return error("Платформа обязательна")
+        
+    # Проверка года (чтобы не срабатывал CHECK в SQLite)
+    if data["releaseYear"] is not None:
+        if data["releaseYear"] < 1970 or data["releaseYear"] > 2100:
+            return error("Год релиза должен быть в диапазоне от 1970 до 2100")
 
     exclude_id = None
     if mode == "edit":

@@ -41,7 +41,6 @@ def test_inventory_warehouse_name_displayed(product_two_warehouses):
     """При выборе конкретного склада 1 отображается его название."""
     r = client.get("/keeper/inventory?warehouse_id=1")
     assert r.status_code == 200
-    # Просто проверяем, что в HTML есть название склада
     assert "Виталий" in r.text
 
 def test_inventory_has_offer_button(product_two_warehouses):
@@ -69,12 +68,13 @@ def test_inventory_has_new_and_refresh_buttons(db_conn):
     assert "Обновить" in r.text
 
 def test_inventory_inline_save_mechanism(product_two_warehouses):
-    """Проверяем, что при выборе конкретного склада есть инпут и кнопка сохранения."""
     r = client.get("/keeper/inventory?warehouse_id=1")
     assert r.status_code == 200
     body = tbody(r.text)
-    assert "quantity-input" in body
-    assert "btn-save" in body # Кнопка сохранения есть только на конкретном складе
+    assert "row-qty-input" in body
+    assert "btn-save-row" in body
+
+
 
 # =====================================================================
 # ЖЕСТКИЕ ПРАВИЛА СИФ
@@ -127,3 +127,18 @@ def test_inventory_server_sorting_platform(products_for_sif):
     pos_b = r.text.find('SIF Game B')
     pos_a = r.text.find('SIF Game A')
     assert pos_b < pos_a
+
+def test_inventory_products_has_offer_js_handler(product_two_warehouses):
+    """Проверяем, что для кнопки 'А' есть JS-обработчик (fetch)."""
+    r = client.get("/keeper/inventory")
+    assert r.status_code == 200
+    # Проверяем наличие ключевых слов в скрипте
+    assert "btn-offer" in r.text
+    assert "/keeper/api/offers/" in r.text
+
+def test_inventory_products_warehouse_select_has_no_duplicates(db_conn):
+    r = client.get("/keeper/inventory")
+    body = tbody(r.text)
+    # В одной строке должен быть только один селект с value="0"
+    # Считаем количество селектов склада и количество value="0"
+    assert body.count('row-warehouse-select') == body.count('<option value="0"')

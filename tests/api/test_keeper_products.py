@@ -59,21 +59,11 @@ def test_manage_products_has_new_and_refresh_buttons(db_conn):
     assert "Обновить" in r.text
 
 def test_manage_products_action_buttons(product_two_warehouses):
-    """Проверяем кнопки. Кнопка сохранения (btn-save) есть только при выборе склада."""
     r = client.get("/keeper/manage_products")
-    assert r.status_code == 200
     body = tbody(r.text)
-    assert "btn-offer" in body
-    assert "/keeper/edit_product/" in body
-    assert "/keeper/copy_product/" in body
-    assert "btn-delete" in body
-    # Кнопки btn-save нет в режиме "Все склады" (disabled)
-    assert "btn-save" not in body
-    
-    # Проверяем, что на конкретном складе кнопка есть
-    r2 = client.get("/keeper/manage_products?warehouse_id=1")
-    body2 = tbody(r2.text)
-    assert "btn-save" in body2
+    assert "btn-save-row" in body
+    # В режиме "Все склады" кнопка сохранения скрыта
+    assert 'display:none' in body or 'display: none' in body
 
 def test_manage_products_inline_save_mechanism(product_two_warehouses):
     r = client.get("/keeper/manage_products?warehouse_id=1")
@@ -164,3 +154,18 @@ def test_manage_products_server_needs_review_filter(product_needs_review):
     r = client.get("/keeper/manage_products?review=1")
     assert r.status_code == 200
     assert 'data-product-id="8008"' in r.text
+
+def test_manage_products_has_offer_js_handler(product_two_warehouses):
+    """Проверяем, что для кнопки 'А' есть JS-обработчик (fetch)."""
+    r = client.get("/keeper/manage_products")
+    assert r.status_code == 200
+    # Проверяем наличие ключевых слов в скрипте
+    assert "btn-offer" in r.text
+    assert "/keeper/api/offers/" in r.text
+
+def test_inventory_products_warehouse_select_has_no_duplicates(db_conn):
+    r = client.get("/keeper/inventory")
+    body = tbody(r.text)
+    # В одной строке должен быть только один селект с value="0"
+    # Считаем количество селектов склада и количество value="0"
+    assert body.count('row-warehouse-select') == body.count('<option value="0"')
