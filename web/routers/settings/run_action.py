@@ -10,17 +10,16 @@ from pathlib import Path
 from fastapi import APIRouter, Form
 from fastapi.responses import JSONResponse
 
-# --- ИМПОРТ И ЗАГРУЗКА .ENV (на самом верху) ---
+# Загружаем .env при старте (для локальной и серверной версии)
 try:
     from dotenv import load_dotenv
-    # Загружаем .env из корня проекта
     env_path = Path("/var/www/only_limited/.env")
     if env_path.exists():
         load_dotenv(env_path)
     else:
-        load_dotenv()  # Если на локальном компьютере
+        load_dotenv()
 except ImportError:
-    pass # Если dotenv не установлен, пропускаем (не роняем приложение)
+    pass
 
 router = APIRouter()
 
@@ -36,7 +35,6 @@ def run_action(
         project_root = Path(__file__).resolve().parent.parent.parent.parent
         python_exe = sys.executable
         
-        # Копируем текущие переменные окружения
         env = os.environ.copy()
         env["PYTHONPATH"] = str(project_root)
         env["PYTHONIOENCODING"] = "utf-8"
