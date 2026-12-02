@@ -19,6 +19,7 @@ pipeline.py — end-to-end сборка БД (v3.1).
 import json
 import sys
 from pathlib import Path
+from jsonschema import validate, ValidationError
 
 # Корень проекта
 PROJECT_ROOT = Path(__file__).resolve().parent
